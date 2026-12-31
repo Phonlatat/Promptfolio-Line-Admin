@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import SpotlightCard from "@/components/SpotlightCard";
+import { useLang } from "@/components/LanguageProvider";
 import { statusConfig, type Project, type ProjectStatus } from "@/lib/projects";
 
 interface ProjectCardProps {
@@ -7,8 +10,12 @@ interface ProjectCardProps {
 }
 
 export default function ProjectCard({ project }: ProjectCardProps) {
-  const status =
-    statusConfig[project.status as ProjectStatus] ?? statusConfig.planning;
+  const { lang, t } = useLang();
+  const statusKey = (
+    project.status in statusConfig ? project.status : "planning"
+  ) as ProjectStatus;
+  const status = statusConfig[statusKey];
+  const statusLabel = t(`status.${statusKey}`);
 
   return (
     <Link href={`/projects/${project.id}`} className="group block h-full">
@@ -20,13 +27,13 @@ export default function ProjectCard({ project }: ProjectCardProps) {
               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${status.color}`}
             >
               <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
-              {status.label}
+              {statusLabel}
             </span>
             <span className="font-mono text-[11px] text-stone-400">
-              {new Date(project.startDate).toLocaleDateString("en-US", {
-                year: "numeric",
-                month: "short",
-              })}
+              {new Date(project.startDate).toLocaleDateString(
+                lang === "th" ? "th-TH" : "en-US",
+                { year: "numeric", month: "short" }
+              )}
             </span>
           </div>
 
@@ -65,7 +72,7 @@ export default function ProjectCard({ project }: ProjectCardProps) {
               {!project.liveUrl && !project.githubUrl && <span>Case Study</span>}
             </div>
             <span className="inline-flex items-center gap-1 text-xs font-medium text-stone-500 transition-all duration-200 group-hover:translate-x-1 group-hover:text-stone-900">
-              ดูรายละเอียด <span>→</span>
+              {t("project.viewDetail")} <span>→</span>
             </span>
           </div>
         </div>

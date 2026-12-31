@@ -1,12 +1,32 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import FadeUp from "@/components/FadeUp";
 import SpotlightCard from "@/components/SpotlightCard";
+import { LocalizedDate, T } from "@/components/T";
 import { statusConfig, type ProjectStatus } from "@/lib/projects";
 import { getCachedProjectById } from "@/lib/queries";
 
+export const revalidate = 300;
+
 interface Props {
   params: Promise<{ id: string }>;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  const project = await getCachedProjectById(id);
+  if (!project) {
+    return { title: "Project Not Found" };
+  }
+  return {
+    title: project.title,
+    description: project.description,
+    openGraph: {
+      title: `${project.title} · Promptfolio`,
+      description: project.description,
+    },
+  };
 }
 
 export default async function ProjectDetailPage({ params }: Props) {
@@ -14,8 +34,10 @@ export default async function ProjectDetailPage({ params }: Props) {
   const project = await getCachedProjectById(id);
   if (!project) notFound();
 
-  const status =
-    statusConfig[project.status as ProjectStatus] ?? statusConfig.planning;
+  const statusKey = (
+    project.status in statusConfig ? project.status : "planning"
+  ) as ProjectStatus;
+  const status = statusConfig[statusKey];
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-16 md:py-20">
@@ -23,11 +45,11 @@ export default async function ProjectDetailPage({ params }: Props) {
       <FadeUp>
         <nav className="mb-10 flex items-center gap-2 font-mono text-xs text-stone-400">
           <Link href="/" className="transition-colors hover:text-stone-900">
-            Home
+            <T k="nav.home" />
           </Link>
           <span>/</span>
           <Link href="/projects" className="transition-colors hover:text-stone-900">
-            Projects
+            <T k="nav.projects" />
           </Link>
           <span>/</span>
           <span className="text-stone-700">{project.title}</span>
@@ -40,7 +62,7 @@ export default async function ProjectDetailPage({ params }: Props) {
           className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${status.color}`}
         >
           <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
-          {status.label}
+          <T k={`status.${statusKey}`} />
         </span>
       </FadeUp>
 
@@ -64,33 +86,29 @@ export default async function ProjectDetailPage({ params }: Props) {
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-3">
             <div>
               <p className="mb-1 font-mono text-[10px] uppercase tracking-widest text-stone-400">
-                เริ่มต้น
+                <T k="detail.start" />
               </p>
               <p className="text-sm font-medium text-stone-900">
-                {new Date(project.startDate).toLocaleDateString("th-TH", {
-                  year: "numeric",
-                  month: "long",
-                })}
+                <LocalizedDate date={project.startDate} month="long" />
               </p>
             </div>
             {project.endDate && (
               <div>
                 <p className="mb-1 font-mono text-[10px] uppercase tracking-widest text-stone-400">
-                  สิ้นสุด
+                  <T k="detail.end" />
                 </p>
                 <p className="text-sm font-medium text-stone-900">
-                  {new Date(project.endDate).toLocaleDateString("th-TH", {
-                    year: "numeric",
-                    month: "long",
-                  })}
+                  <LocalizedDate date={project.endDate} month="long" />
                 </p>
               </div>
             )}
             <div>
               <p className="mb-1 font-mono text-[10px] uppercase tracking-widest text-stone-400">
-                สถานะ
+                <T k="detail.status" />
               </p>
-              <p className="text-sm font-medium text-amber-900">{status.label}</p>
+              <p className="text-sm font-medium text-amber-900">
+                <T k={`status.${statusKey}`} />
+              </p>
             </div>
           </div>
         </SpotlightCard>
@@ -150,7 +168,7 @@ export default async function ProjectDetailPage({ params }: Props) {
             AI Prompts
           </p>
           <p className="mt-2 text-sm text-stone-500">
-            บันทึก prompt ที่ใช้สร้างโปรเจคนี้ — ยังไม่มีข้อมูล
+            <T k="detail.aiPromptsEmpty" />
           </p>
         </div>
       </FadeUp>
@@ -161,7 +179,7 @@ export default async function ProjectDetailPage({ params }: Props) {
           href="/projects"
           className="inline-flex items-center gap-2 text-sm font-medium text-stone-500 transition-colors hover:text-stone-900"
         >
-          ← กลับไปหน้าโปรเจคทั้งหมด
+          <T k="detail.back" />
         </Link>
       </div>
     </div>

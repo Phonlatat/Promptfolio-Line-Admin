@@ -3,6 +3,7 @@
 import { db } from "@/lib/db";
 import { revalidatePath, updateTag } from "next/cache";
 import { CACHE_TAGS } from "@/lib/queries";
+import { requireAdmin } from "@/lib/auth";
 
 export async function getProjects() {
   return db.project.findMany({ orderBy: { createdAt: "desc" } });
@@ -18,6 +19,7 @@ export async function createProject(data: {
   githubUrl?: string | null;
   liveUrl?: string | null;
 }) {
+  await requireAdmin();
   const project = await db.project.create({ data });
   updateTag(CACHE_TAGS.projects);
   revalidatePath("/");
@@ -39,6 +41,7 @@ export async function updateProject(
     liveUrl?: string | null;
   }
 ) {
+  await requireAdmin();
   const project = await db.project.update({ where: { id }, data });
   updateTag(CACHE_TAGS.projects);
   revalidatePath("/");
@@ -49,6 +52,7 @@ export async function updateProject(
 }
 
 export async function deleteProject(id: string) {
+  await requireAdmin();
   await db.project.delete({ where: { id } });
   updateTag(CACHE_TAGS.projects);
   revalidatePath("/");

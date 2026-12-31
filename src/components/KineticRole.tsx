@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 
 interface KineticRoleProps {
   roles: string[];
@@ -25,7 +25,7 @@ export default function KineticRole({
   return (
     <span className="relative inline-flex h-[1.35em] items-center overflow-hidden align-bottom">
       <AnimatePresence mode="wait">
-        <motion.span
+        <m.span
           key={roles[index]}
           initial={{ y: "90%", opacity: 0 }}
           animate={{ y: "0%", opacity: 1 }}
@@ -34,7 +34,7 @@ export default function KineticRole({
           className="inline-block font-medium text-amber-800"
         >
           {roles[index]}
-        </motion.span>
+        </m.span>
       </AnimatePresence>
     </span>
   );

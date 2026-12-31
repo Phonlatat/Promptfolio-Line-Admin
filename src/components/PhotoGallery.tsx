@@ -2,12 +2,14 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
+import { useLang } from "@/components/LanguageProvider";
 
 type GalleryPhoto = { id: string; src: string; alt: string; caption: string };
 
 export default function PhotoGallery({ photos }: { photos: GalleryPhoto[] }) {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const { t } = useLang();
 
   useEffect(() => {
     if (lightboxIdx === null) return;
@@ -27,7 +29,7 @@ export default function PhotoGallery({ photos }: { photos: GalleryPhoto[] }) {
   if (photos.length === 0) {
     return (
       <p className="py-12 text-center text-sm text-stone-400">
-        ยังไม่มีรูปใน Gallery — เพิ่มที่ Admin → About → Gallery
+        {t("gallery.empty")}
       </p>
     );
   }
@@ -40,7 +42,7 @@ export default function PhotoGallery({ photos }: { photos: GalleryPhoto[] }) {
         {photos.map((photo, i) => {
           const isWide = i === 3;
           return (
-            <motion.button
+            <m.button
               type="button"
               key={photo.id}
               onClick={() => setLightboxIdx(i)}
@@ -69,7 +71,7 @@ export default function PhotoGallery({ photos }: { photos: GalleryPhoto[] }) {
                   {photo.caption || photo.alt}
                 </span>
               </div>
-            </motion.button>
+            </m.button>
           );
         })}
       </div>
@@ -77,14 +79,14 @@ export default function PhotoGallery({ photos }: { photos: GalleryPhoto[] }) {
       {/* Clean Minimal Lightbox Modal */}
       <AnimatePresence>
         {activePhoto && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setLightboxIdx(null)}
             className="fixed inset-0 z-[70] flex items-center justify-center bg-stone-950/80 p-4 backdrop-blur-md sm:p-8"
           >
-            <motion.div
+            <m.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
@@ -137,8 +139,8 @@ export default function PhotoGallery({ photos }: { photos: GalleryPhoto[] }) {
                   </button>
                 </div>
               </div>
-            </motion.div>
-          </motion.div>
+            </m.div>
+          </m.div>
         )}
       </AnimatePresence>
     </>

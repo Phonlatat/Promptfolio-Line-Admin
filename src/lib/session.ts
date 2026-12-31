@@ -3,8 +3,19 @@ import { SignJWT, jwtVerify } from "jose";
 export const COOKIE_NAME = "admin_session";
 export const MAX_AGE = 60 * 60 * 8; // 8 hours
 
+let warnedMissingSecret = false;
+
 function getKey() {
-  const secret = process.env.JWT_SECRET ?? "fallback-dev-secret-change-in-prod";
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === "production" && !warnedMissingSecret) {
+      warnedMissingSecret = true;
+      console.warn(
+        "[auth] JWT_SECRET is not set in production — please configure JWT_SECRET in your environment variables."
+      );
+    }
+    return new TextEncoder().encode("fallback-dev-secret-change-in-prod");
+  }
   return new TextEncoder().encode(secret);
 }
 

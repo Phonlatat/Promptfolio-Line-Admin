@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import type { ReactNode } from "react";
 
 const container = {
@@ -32,7 +32,7 @@ interface StaggerGridProps {
 
 export function StaggerGrid({ children, className }: StaggerGridProps) {
   return (
-    <motion.div
+    <m.div
       variants={container}
       initial="hidden"
       whileInView="show"
@@ -40,14 +40,14 @@ export function StaggerGrid({ children, className }: StaggerGridProps) {
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
 export function StaggerItem({ children, className }: StaggerGridProps) {
   return (
-    <motion.div variants={item} className={className}>
+    <m.div variants={item} className={className}>
       {children}
-    </motion.div>
+    </m.div>
   );
 }

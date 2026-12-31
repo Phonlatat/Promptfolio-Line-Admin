@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import SpotlightCard from "@/components/SpotlightCard";
+import { useLang } from "@/components/LanguageProvider";
 
 interface BlockItem {
   id: string;
@@ -14,6 +15,7 @@ interface BlockItem {
 
 export default function BlocksBrowser({ blocks }: { blocks: BlockItem[] }) {
   const [selectedTag, setSelectedTag] = useState<string>("All");
+  const { t } = useLang();
 
   const tags = useMemo(() => {
     const unique = Array.from(new Set(blocks.map((b) => b.tag)));
@@ -28,7 +30,7 @@ export default function BlocksBrowser({ blocks }: { blocks: BlockItem[] }) {
   if (blocks.length === 0) {
     return (
       <div className="rounded-2xl border border-[#e2dacb] bg-[#fbf9f5] py-24 text-center">
-        <p className="text-sm text-stone-400">ยังไม่มี blocks — กลับมาเร็วๆ นี้</p>
+        <p className="text-sm text-stone-400">{t("blocks.empty")}</p>
       </div>
     );
   }
@@ -50,7 +52,7 @@ export default function BlocksBrowser({ blocks }: { blocks: BlockItem[] }) {
                     : "border-[#dfd6c5] bg-[#fbf9f5] text-stone-600 hover:border-stone-400 hover:text-stone-900"
                 }`}
               >
-                {tag}
+                {tag === "All" ? t("blocks.all") : tag}
               </button>
             );
           })}
@@ -60,7 +62,7 @@ export default function BlocksBrowser({ blocks }: { blocks: BlockItem[] }) {
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <AnimatePresence mode="popLayout">
           {filtered.map((block, i) => (
-            <motion.div
+            <m.div
               key={block.id}
               layout
               initial={{ opacity: 0, y: 14 }}
@@ -90,7 +92,7 @@ export default function BlocksBrowser({ blocks }: { blocks: BlockItem[] }) {
                   </p>
                 </div>
               </SpotlightCard>
-            </motion.div>
+            </m.div>
           ))}
         </AnimatePresence>
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
+import { useLang } from "@/components/LanguageProvider";
 
 type ShapeMode = "knot" | "globe" | "tesseract" | "helix";
 
@@ -361,6 +362,7 @@ export default function AsciiHologram3D() {
   const modeRef = useRef<ShapeMode>("knot");
   const [fps, setFps] = useState(60);
   const [isDragging, setIsDragging] = useState(false);
+  const { t } = useLang();
 
   const shapesRef = useRef<Record<ShapeMode, ShapeBuffer> | null>(null);
   const currentRef = useRef<ShapeBuffer | null>(null);
@@ -859,7 +861,7 @@ export default function AsciiHologram3D() {
 
           {/* Minimal whisper-quiet interaction cue */}
           <div className="pointer-events-none absolute inset-x-4 bottom-3 flex items-center justify-between font-mono text-[10px] text-stone-400">
-            <span>drag to rotate · hover to ripple</span>
+            <span>{t("ascii.hint")}</span>
             <span className="hidden sm:inline">
               {POINT_COUNT.toLocaleString("en-US")} pts
             </span>

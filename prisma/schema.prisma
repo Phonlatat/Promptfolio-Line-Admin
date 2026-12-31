@@ -21,6 +21,10 @@ model Project {
   demoUrl         String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+
+  @@index([createdAt(sort: Desc)])
+  @@index([status])
+  @@index([featured])
 }
 
 model Block {
@@ -31,6 +35,8 @@ model Block {
   body      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([createdAt(sort: Desc)])
 }
 
 model Profile {
@@ -64,6 +70,8 @@ model Experience {
   order     Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([order])
 }
 
 model Photo {
@@ -75,6 +83,9 @@ model Photo {
   order       Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  @@index([inSlideshow, order])
+  @@index([order])
 }
 
 model AdminUser {

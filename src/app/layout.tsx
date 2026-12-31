@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { cookies } from "next/headers";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import MotionProvider from "@/components/MotionProvider";
 import ScrollProgress from "@/components/ScrollProgress";
-import { ADMIN_NAME } from "@/lib/auth";
-import { verifySession, COOKIE_NAME } from "@/lib/session";
+import { LanguageProvider } from "@/components/LanguageProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -21,26 +19,46 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : "http://localhost:3000");
+
 export const metadata: Metadata = {
-  title: "Promptfolio — Full-Stack Engineering, AI Systems & Interactive Portfolio",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "Promptfolio — Full-Stack Engineering & AI Systems Portfolio",
+    template: "%s · Promptfolio",
+  },
   description:
-    "Showcase of full-stack web applications, AI automation systems, and engineering craft — designed and built with precision.",
+    "Personal portfolio and project showcase — full-stack web applications, AI & LINE automation systems, and thoughtful software engineering.",
+  openGraph: {
+    type: "website",
+    locale: "th_TH",
+    alternateLocale: ["en_US"],
+    siteName: "Promptfolio",
+    title: "Promptfolio — Full-Stack Engineering & AI Systems",
+    description:
+      "ออกแบบและพัฒนาเว็บแอปพลิเคชัน ระบบหลังบ้าน LINE OA Bot และ AI Automation อย่างมืออาชีพ",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Promptfolio — Full-Stack Engineering & AI Systems",
+    description:
+      "Full-stack web applications, AI & LINE automation systems, and clean software engineering.",
+  },
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
     apple: "/apple-icon",
   },
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const jar = await cookies();
-  const token = jar.get(COOKIE_NAME)?.value ?? "";
-  const session = token ? await verifySession(token) : null;
-  const username = session ? ADMIN_NAME : null;
-
   return (
     <html
       lang="th"
@@ -48,12 +66,14 @@ export default async function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full`}
     >
       <body className="min-h-full flex flex-col">
-        <MotionProvider>
-          <ScrollProgress />
-          <Navbar username={username} />
-          <main className="flex-1">{children}</main>
-          <Footer />
-        </MotionProvider>
+        <LanguageProvider>
+          <MotionProvider>
+            <ScrollProgress />
+            <Navbar />
+            <main className="flex-1">{children}</main>
+            <Footer />
+          </MotionProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

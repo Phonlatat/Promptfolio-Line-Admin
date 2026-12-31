@@ -1,10 +1,20 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import FadeUp from "@/components/FadeUp";
 import SpotlightCard from "@/components/SpotlightCard";
 import { StaggerGrid, StaggerItem } from "@/components/StaggerGrid";
 import PhotoGallery from "@/components/PhotoGallery";
+import { T } from "@/components/T";
 import { getCachedAboutBundle } from "@/lib/queries";
+
+export const revalidate = 300;
+
+export const metadata: Metadata = {
+  title: "About Me",
+  description:
+    "Background, engineering experience, technical stack, photo journal, and contact channels.",
+};
 
 export default async function AboutPage() {
   const { profile, skills, experience, photos } = await getCachedAboutBundle();
@@ -99,7 +109,7 @@ export default async function AboutPage() {
               {"// experience"}
             </p>
             <h2 className="mb-12 text-2xl font-bold tracking-tight text-stone-900 md:text-3xl">
-              ประสบการณ์การทำงาน
+              <T k="about.expHeading" />
             </h2>
           </FadeUp>
 
@@ -140,7 +150,7 @@ export default async function AboutPage() {
                 {"// tech_stack"}
               </p>
               <h2 className="mb-10 text-2xl font-bold tracking-tight text-stone-900 md:text-3xl">
-                ทักษะและเครื่องมือที่ใช้
+                <T k="about.skillsHeading" />
               </h2>
             </FadeUp>
 
@@ -178,11 +188,11 @@ export default async function AboutPage() {
                 {"// gallery"}
               </p>
               <h2 className="text-2xl font-bold tracking-tight text-stone-900 md:text-3xl">
-                บันทึกภาพการเดินทาง
+                <T k="about.galleryHeading" />
               </h2>
             </div>
             <span className="hidden font-mono text-xs text-stone-400 sm:inline">
-              คลิกที่รูปเพื่อดูขนาดเต็ม
+              <T k="about.galleryHint" />
             </span>
           </div>
         </FadeUp>
@@ -199,10 +209,10 @@ export default async function AboutPage() {
             {"// let's_connect"}
           </p>
           <h2 className="mb-5 text-3xl font-bold tracking-tight text-[#f6f2ea] md:text-4xl">
-            สนใจร่วมงานกัน?
+            <T k="about.connectHeading" />
           </h2>
           <p className="mb-10 text-stone-400">
-            พร้อมรับโปรเจคใหม่และโอกาสใหม่ๆ เสมอ
+            <T k="about.connectDesc" />
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <a
@@ -284,7 +294,7 @@ export default async function AboutPage() {
               href="/projects"
               className="inline-flex items-center gap-2 rounded-xl border border-stone-700 px-5 py-2.5 text-sm font-medium text-stone-300 transition-colors hover:border-stone-500 hover:text-white"
             >
-              ดูโปรเจค →
+              <T k="about.viewProjects" />
             </Link>
           </div>
         </FadeUp>

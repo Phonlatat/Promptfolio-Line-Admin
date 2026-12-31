@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useLang } from "@/components/LanguageProvider";
 
 export default function Footer() {
   const pathname = usePathname();
+  const { t } = useLang();
+
   if (pathname.startsWith("/admin")) return null;
 
   return (
@@ -21,22 +24,22 @@ export default function Footer() {
               </span>
             </div>
             <p className="font-mono text-[11px] text-stone-500">
-              software engineering · full-stack · ai systems
+              {t("footer.tagline")}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-6 text-xs text-stone-500">
             <Link href="/" className="transition-colors hover:text-stone-900">
-              Home
+              {t("nav.home")}
             </Link>
             <Link href="/projects" className="transition-colors hover:text-stone-900">
-              Projects
+              {t("nav.projects")}
             </Link>
             <Link href="/blocks" className="transition-colors hover:text-stone-900">
-              Blocks
+              {t("nav.blocks")}
             </Link>
             <Link href="/about" className="transition-colors hover:text-stone-900">
-              About
+              {t("nav.about")}
             </Link>
             <a
               href="https://github.com/Phonlatat"

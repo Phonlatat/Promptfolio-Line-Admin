@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { useState, useEffect, useCallback } from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
+import { useLang } from "@/components/LanguageProvider";
 
 type Slide = { src: string; alt: string; caption: string };
 
@@ -13,6 +14,7 @@ const STEP = CARD_W + 28; // 304
 export default function PhotoSlideshow({ slides }: { slides: Slide[] }) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
+  const { t } = useLang();
   const n = slides.length;
 
   const [prevN, setPrevN] = useState(n);
@@ -41,7 +43,7 @@ export default function PhotoSlideshow({ slides }: { slides: Slide[] }) {
         style={{ height: CARD_H }}
       >
         <p className="text-sm text-stone-400">
-          ยังไม่มีรูปใน Slideshow — เพิ่มที่ Admin → About → Gallery
+          {t("slideshow.empty")}
         </p>
       </div>
     );
@@ -68,7 +70,7 @@ export default function PhotoSlideshow({ slides }: { slides: Slide[] }) {
           const isVisible = Math.abs(offset) <= 2;
 
           return (
-            <motion.div
+            <m.div
               key={`${slide.src}-${i}`}
               className={`absolute top-2 overflow-hidden rounded-2xl border ${
                 isActive
@@ -104,19 +106,19 @@ export default function PhotoSlideshow({ slides }: { slides: Slide[] }) {
                 loading={isActive || isAdjacent ? "eager" : "lazy"}
               />
 
-              <motion.div
+              <m.div
                 className="absolute inset-0 bg-[#f6f2ea]"
                 animate={{ opacity: isActive ? 0 : 0.32 }}
                 transition={{ duration: 0.45 }}
               />
 
-              <motion.div
+              <m.div
                 className="pointer-events-none absolute inset-0 bg-gradient-to-t from-stone-900/55 via-transparent to-transparent"
                 animate={{ opacity: isActive ? 1 : 0 }}
                 transition={{ duration: 0.35 }}
               />
 
-              <motion.div
+              <m.div
                 className="pointer-events-none absolute bottom-4 left-4 right-4"
                 animate={{ opacity: isActive ? 1 : 0, y: isActive ? 0 : 8 }}
                 transition={{ duration: 0.38, delay: isActive ? 0.14 : 0 }}
@@ -124,10 +126,10 @@ export default function PhotoSlideshow({ slides }: { slides: Slide[] }) {
                 <span className="inline-block rounded-lg bg-[#fbf9f5]/92 px-3 py-1.5 font-mono text-[11px] text-stone-700 shadow-sm backdrop-blur-sm">
                   {slide.caption}
                 </span>
-              </motion.div>
+              </m.div>
 
               {isActive && !paused && n > 1 && (
-                <motion.div
+                <m.div
                   key={active}
                   className="absolute bottom-0 left-0 h-[2px] bg-stone-100/80"
                   initial={{ width: "0%" }}
@@ -135,7 +137,7 @@ export default function PhotoSlideshow({ slides }: { slides: Slide[] }) {
                   transition={{ duration: 4.5, ease: "linear" }}
                 />
               )}
-            </motion.div>
+            </m.div>
           );
         })}
       </div>

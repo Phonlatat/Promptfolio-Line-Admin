@@ -2,21 +2,43 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useState } from "react";
+import { m, AnimatePresence } from "framer-motion";
+import { useLang } from "@/components/LanguageProvider";
+import type { TranslationKey } from "@/lib/i18n";
 
-const navLinks = [
-  { href: "/", label: "Home" },
-  { href: "/projects", label: "Projects" },
-  { href: "/blocks", label: "Blocks" },
-  { href: "/about", label: "About Me" },
+const navLinks: { href: string; key: TranslationKey; slug: string }[] = [
+  { href: "/", key: "nav.home", slug: "" },
+  { href: "/projects", key: "nav.projects", slug: "projects" },
+  { href: "/blocks", key: "nav.blocks", slug: "blocks" },
+  { href: "/about", key: "nav.about", slug: "about" },
 ];
 
-export default function Navbar({ username }: { username?: string | null }) {
+export default function Navbar() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [username, setUsername] = useState<string | null>(null);
+  const { lang, setLang, t } = useLang();
 
-  if (pathname.startsWith("/admin")) return null;
+  const isAdminRoute = pathname.startsWith("/admin");
+
+  useEffect(() => {
+    if (isAdminRoute) return;
+    let active = true;
+    fetch("/api/auth/me", { credentials: "same-origin" })
+      .then((res) => (res.ok ? res.json() : { username: null }))
+      .then((data: { username?: string | null }) => {
+        if (active) setUsername(data.username ?? null);
+      })
+      .catch(() => {
+        if (active) setUsername(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [pathname, isAdminRoute]);
+
+  if (isAdminRoute) return null;
 
   const activeLink = navLinks
     .filter((l) =>
@@ -25,7 +47,7 @@ export default function Navbar({ username }: { username?: string | null }) {
     .at(-1);
 
   return (
-    <motion.header
+    <m.header
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
@@ -45,16 +67,16 @@ export default function Navbar({ username }: { username?: string | null }) {
 
             <AnimatePresence mode="wait">
               {activeLink && activeLink.href !== "/" && (
-                <motion.span
-                  key={activeLink.label}
+                <m.span
+                  key={activeLink.slug}
                   initial={{ opacity: 0, x: -5 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 5 }}
                   transition={{ duration: 0.16, ease: "easeOut" }}
                   className="font-mono text-[11px] text-stone-400 select-none"
                 >
-                  /{activeLink.label.toLowerCase().replace(" ", "-")}
-                </motion.span>
+                  /{activeLink.slug}
+                </m.span>
               )}
             </AnimatePresence>
           </span>
@@ -79,25 +101,55 @@ export default function Navbar({ username }: { username?: string | null }) {
                 }`}
               >
                 {isActive && (
-                  <motion.span
+                  <m.span
                     layoutId="nav-pill"
                     className="absolute inset-0 -z-10 rounded-full bg-[#efe9dd]"
                     transition={{ type: "spring", stiffness: 380, damping: 32 }}
                   />
                 )}
-                {link.label}
+                {t(link.key)}
               </Link>
             );
           })}
         </div>
 
-        {/* Right: Contact + Auth */}
-        <div className="hidden items-center gap-2.5 md:flex">
+        {/* Right: Language Switcher + Contact + Auth */}
+        <div className="hidden items-center gap-2 md:flex">
+          {/* TH / EN Auto-detected Toggle */}
+          <div
+            role="group"
+            aria-label="Language switcher"
+            className="flex items-center rounded-lg border border-[#dfd6c5] bg-[#fbf9f5] p-0.5 font-mono text-[11px]"
+          >
+            <button
+              type="button"
+              onClick={() => setLang("th")}
+              className={`rounded-md px-2 py-1 transition-colors ${
+                lang === "th"
+                  ? "bg-stone-900 font-medium text-[#f6f2ea]"
+                  : "text-stone-500 hover:text-stone-900"
+              }`}
+            >
+              TH
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang("en")}
+              className={`rounded-md px-2 py-1 transition-colors ${
+                lang === "en"
+                  ? "bg-stone-900 font-medium text-[#f6f2ea]"
+                  : "text-stone-500 hover:text-stone-900"
+              }`}
+            >
+              EN
+            </button>
+          </div>
+
           <Link
             href="/about#connect"
             className="rounded-lg bg-stone-900 px-3.5 py-1.5 text-[12px] font-medium text-[#f6f2ea] transition-all duration-200 hover:bg-stone-800"
           >
-            ติดต่องาน
+            {t("nav.contact")}
           </Link>
 
           {username ? (
@@ -116,53 +168,84 @@ export default function Navbar({ username }: { username?: string | null }) {
               className="flex items-center gap-1.5 rounded-lg border border-[#dfd6c5] bg-[#fbf9f5] px-3 py-1.5 text-[12px] font-medium text-stone-600 transition-colors hover:border-stone-400 hover:text-stone-900"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-amber-700" />
-              Login
+              {t("nav.login")}
             </Link>
           )}
         </div>
 
-        {/* Mobile toggle */}
-        <button
-          onClick={() => setMenuOpen(!menuOpen)}
-          aria-label="Toggle menu"
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#dfd6c5] bg-[#fbf9f5] text-stone-600 transition-colors hover:border-stone-400 md:hidden"
-        >
-          <motion.div
-            animate={menuOpen ? "open" : "closed"}
-            className="flex flex-col items-center justify-center gap-[5px]"
+        {/* Mobile right controls */}
+        <div className="flex items-center gap-2 md:hidden">
+          <div
+            role="group"
+            aria-label="Language switcher"
+            className="flex items-center rounded-lg border border-[#dfd6c5] bg-[#fbf9f5] p-0.5 font-mono text-[10px]"
           >
-            <motion.span
-              variants={{
-                closed: { rotate: 0, y: 0 },
-                open: { rotate: 45, y: 6 },
-              }}
-              transition={{ duration: 0.2 }}
-              className="block h-px w-4 origin-center bg-stone-700"
-            />
-            <motion.span
-              variants={{
-                closed: { opacity: 1 },
-                open: { opacity: 0 },
-              }}
-              transition={{ duration: 0.14 }}
-              className="block h-px w-4 bg-stone-700"
-            />
-            <motion.span
-              variants={{
-                closed: { rotate: 0, y: 0 },
-                open: { rotate: -45, y: -6 },
-              }}
-              transition={{ duration: 0.2 }}
-              className="block h-px w-4 origin-center bg-stone-700"
-            />
-          </motion.div>
-        </button>
+            <button
+              type="button"
+              onClick={() => setLang("th")}
+              className={`rounded-md px-2 py-1 ${
+                lang === "th"
+                  ? "bg-stone-900 font-medium text-[#f6f2ea]"
+                  : "text-stone-500"
+              }`}
+            >
+              TH
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang("en")}
+              className={`rounded-md px-2 py-1 ${
+                lang === "en"
+                  ? "bg-stone-900 font-medium text-[#f6f2ea]"
+                  : "text-stone-500"
+              }`}
+            >
+              EN
+            </button>
+          </div>
+
+          <button
+            onClick={() => setMenuOpen(!menuOpen)}
+            aria-label="Toggle menu"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#dfd6c5] bg-[#fbf9f5] text-stone-600 transition-colors hover:border-stone-400"
+          >
+            <m.div
+              animate={menuOpen ? "open" : "closed"}
+              className="flex flex-col items-center justify-center gap-[5px]"
+            >
+              <m.span
+                variants={{
+                  closed: { rotate: 0, y: 0 },
+                  open: { rotate: 45, y: 6 },
+                }}
+                transition={{ duration: 0.2 }}
+                className="block h-px w-4 origin-center bg-stone-700"
+              />
+              <m.span
+                variants={{
+                  closed: { opacity: 1 },
+                  open: { opacity: 0 },
+                }}
+                transition={{ duration: 0.14 }}
+                className="block h-px w-4 bg-stone-700"
+              />
+              <m.span
+                variants={{
+                  closed: { rotate: 0, y: 0 },
+                  open: { rotate: -45, y: -6 },
+                }}
+                transition={{ duration: 0.2 }}
+                className="block h-px w-4 origin-center bg-stone-700"
+              />
+            </m.div>
+          </button>
+        </div>
       </nav>
 
       {/* Mobile menu */}
       <AnimatePresence>
         {menuOpen && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
@@ -177,7 +260,7 @@ export default function Navbar({ username }: { username?: string | null }) {
                     : pathname.startsWith(link.href);
 
                 return (
-                  <motion.div
+                  <m.div
                     key={link.href}
                     initial={{ opacity: 0, x: -8 }}
                     animate={{ opacity: 1, x: 0 }}
@@ -192,12 +275,12 @@ export default function Navbar({ username }: { username?: string | null }) {
                           : "text-stone-500 hover:bg-[#efe9dd]/60 hover:text-stone-900"
                       }`}
                     >
-                      {link.label}
+                      {t(link.key)}
                       {isActive && (
                         <span className="h-1.5 w-1.5 rounded-full bg-amber-700" />
                       )}
                     </Link>
-                  </motion.div>
+                  </m.div>
                 );
               })}
 
@@ -207,7 +290,7 @@ export default function Navbar({ username }: { username?: string | null }) {
                   onClick={() => setMenuOpen(false)}
                   className="flex items-center justify-center rounded-lg bg-stone-900 px-3.5 py-2.5 text-sm font-medium text-[#f6f2ea]"
                 >
-                  ติดต่องาน →
+                  {t("nav.contact")} →
                 </Link>
                 {username ? (
                   <Link
@@ -231,16 +314,16 @@ export default function Navbar({ username }: { username?: string | null }) {
                   >
                     <span className="flex items-center gap-2">
                       <span className="h-1.5 w-1.5 rounded-full bg-amber-700" />
-                      Login
+                      {t("nav.login")}
                     </span>
                     <span className="text-stone-400">→</span>
                   </Link>
                 )}
               </div>
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
-    </motion.header>
+    </m.header>
   );
 }

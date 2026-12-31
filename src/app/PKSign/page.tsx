@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import RegisterForm from "./RegisterForm";
 
+export const dynamic = "force-dynamic";
+
 export default async function PKSignPage() {
   const existing = await db.adminUser.count();
   if (existing > 0) {

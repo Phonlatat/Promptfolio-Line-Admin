@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import ProjectCard from "@/components/ProjectCard";
+import { useLang } from "@/components/LanguageProvider";
 import { statusConfig, type Project, type ProjectStatus } from "@/lib/projects";
 
 const STATUS_ORDER: ProjectStatus[] = ["in-progress", "planning", "completed"];
@@ -11,6 +12,7 @@ export default function ProjectsShowcase({ projects }: { projects: Project[] }) 
   const [query, setQuery] = useState("");
   const [selectedStatus, setSelectedStatus] = useState<"all" | ProjectStatus>("all");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const { t } = useLang();
 
   const allTags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -78,7 +80,7 @@ export default function ProjectsShowcase({ projects }: { projects: Project[] }) 
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="ค้นหาโปรเจค หรือ Tech Stack..."
+              placeholder={t("projects.searchPlaceholder")}
               className="w-full rounded-xl border border-[#dfd6c5] bg-[#f6f2ea] py-2.5 pl-10 pr-4 text-sm text-stone-900 placeholder:text-stone-400 outline-none transition-colors focus:border-stone-500 focus:bg-white"
             />
           </div>
@@ -94,7 +96,7 @@ export default function ProjectsShowcase({ projects }: { projects: Project[] }) 
                   : "border-[#dfd6c5] bg-[#f6f2ea] text-stone-600 hover:border-stone-400 hover:text-stone-900"
               }`}
             >
-              ทั้งหมด ({projects.length})
+              {t("status.all")} ({projects.length})
             </button>
             {STATUS_ORDER.map((status) => {
               const cfg = statusConfig[status];
@@ -113,7 +115,7 @@ export default function ProjectsShowcase({ projects }: { projects: Project[] }) 
                   }`}
                 >
                   <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />
-                  {cfg.label} ({count})
+                  {t(`status.${status}`)} ({count})
                 </button>
               );
             })}
@@ -153,7 +155,7 @@ export default function ProjectsShowcase({ projects }: { projects: Project[] }) 
                 }}
                 className="ml-auto font-mono text-[11px] text-amber-800 hover:underline"
               >
-                ล้างตัวกรอง
+                {t("projects.clearFilters")}
               </button>
             )}
           </div>
@@ -164,9 +166,7 @@ export default function ProjectsShowcase({ projects }: { projects: Project[] }) 
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-[#e2dacb] bg-[#fbf9f5] py-20 text-center">
           <p className="text-sm text-stone-500">
-            {projects.length === 0
-              ? "ยังไม่มีโปรเจค"
-              : "ไม่พบโปรเจคที่ตรงกับเงื่อนไขการค้นหา"}
+            {projects.length === 0 ? t("projects.empty") : t("projects.noMatch")}
           </p>
         </div>
       ) : isGroupedMode ? (
@@ -182,7 +182,7 @@ export default function ProjectsShowcase({ projects }: { projects: Project[] }) 
                     className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${cfg.color}`}
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />
-                    {cfg.label}
+                    {t(`status.${status}`)}
                   </span>
                   <div className="h-px flex-1 bg-[#e2dacb]" />
                   <span className="font-mono text-xs text-stone-400">
@@ -192,7 +192,7 @@ export default function ProjectsShowcase({ projects }: { projects: Project[] }) 
 
                 <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                   {group.map((project, idx) => (
-                    <motion.div
+                    <m.div
                       key={project.id}
                       initial={{ opacity: 0, y: 16 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -203,7 +203,7 @@ export default function ProjectsShowcase({ projects }: { projects: Project[] }) 
                       }}
                     >
                       <ProjectCard project={project} />
-                    </motion.div>
+                    </m.div>
                   ))}
                 </div>
               </section>
@@ -214,7 +214,7 @@ export default function ProjectsShowcase({ projects }: { projects: Project[] }) 
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <AnimatePresence mode="popLayout">
             {filtered.map((project) => (
-              <motion.div
+              <m.div
                 key={project.id}
                 layout
                 initial={{ opacity: 0, scale: 0.97 }}
@@ -223,7 +223,7 @@ export default function ProjectsShowcase({ projects }: { projects: Project[] }) 
                 transition={{ duration: 0.24 }}
               >
                 <ProjectCard project={project} />
-              </motion.div>
+              </m.div>
             ))}
           </AnimatePresence>
         </div>

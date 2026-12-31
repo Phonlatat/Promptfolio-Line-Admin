@@ -6,65 +6,63 @@ import ProjectCard from "@/components/ProjectCard";
 import FadeUp from "@/components/FadeUp";
 import CountUp from "@/components/CountUp";
 import { StaggerGrid, StaggerItem } from "@/components/StaggerGrid";
-import PhotoSlideshow from "@/components/PhotoSlideshow";
+import DynamicPhotoSlideshow from "@/components/DynamicPhotoSlideshow";
+import { T } from "@/components/T";
+import type { TranslationKey } from "@/lib/i18n";
 import {
   getCachedAboutBundle,
   getCachedProjects,
   getCachedSlideshowPhotos,
 } from "@/lib/queries";
 
-const CAPABILITIES = [
+export const revalidate = 300;
+
+const CAPABILITIES: {
+  code: string;
+  titleKey: TranslationKey;
+  subKey: TranslationKey;
+  descKey: TranslationKey;
+  tags: string[];
+}[] = [
   {
     code: "01",
-    title: "Full-Stack Web Applications",
-    subtitle: "Web & Admin Systems",
-    desc: "ออกแบบและพัฒนาเว็บแอปพลิเคชันที่โหลดเร็ว โครงสร้างสะอาด และขยายต่อได้ง่าย ตั้งแต่หน้าเว็บแนะนำธุรกิจ SaaS Dashboard ไปจนถึงระบบ Admin จัดการข้อมูลครบวงจร",
+    titleKey: "home.cap1Title",
+    subKey: "home.cap1Sub",
+    descKey: "home.cap1Desc",
     tags: ["Next.js", "React", "TypeScript", "Tailwind CSS"],
   },
   {
     code: "02",
-    title: "AI Systems & LINE Automation",
-    subtitle: "LLM & Messaging Bots",
-    desc: "เชื่อมต่อ AI เข้ากับระบบธุรกิจจริง เช่น LINE OA Bot, ระบบตอบคำถามและสรุปข้อมูลอัตโนมัติ รวมถึง Workflow ที่ช่วยลดงานซ้ำซ้อนให้ทีมทำงานไวขึ้น",
+    titleKey: "home.cap2Title",
+    subKey: "home.cap2Sub",
+    descKey: "home.cap2Desc",
     tags: ["Claude / LLM API", "LINE API", "Prompt Engineering", "Automation"],
   },
   {
     code: "03",
-    title: "Backend & Database Architecture",
-    subtitle: "APIs & Cloud Data",
-    desc: "วางโครงสร้างฐานข้อมูล PostgreSQL, ระบบ Authentication, File Storage และ Caching เพื่อความเสถียร ปลอดภัย และรองรับผู้ใช้งานจริงได้อย่างมั่นใจ",
+    titleKey: "home.cap3Title",
+    subKey: "home.cap3Sub",
+    descKey: "home.cap3Desc",
     tags: ["PostgreSQL", "Prisma", "Supabase", "REST API"],
   },
   {
     code: "04",
-    title: "Interactive UI & Motion Craft",
-    subtitle: "Canvas & Micro-UX",
-    desc: "สร้างประสบการณ์หน้าเว็บที่แตกต่างและน่าจดจำด้วยแอนิเมชันที่นุ่มนวล Interactive Canvas และดีไซน์ที่เน้นความสะอาดตา อ่านง่าย ลื่นไหลทุกอุปกรณ์",
+    titleKey: "home.cap4Title",
+    subKey: "home.cap4Sub",
+    descKey: "home.cap4Desc",
     tags: ["Framer Motion", "HTML5 Canvas", "Responsive UI", "Performance"],
   },
 ];
 
-const WORKFLOW_STEPS = [
-  {
-    step: "01",
-    title: "Discovery & Scope",
-    desc: "พูดคุยเก็บโจทย์ เป้าหมายธุรกิจ และวางโครงสร้างระบบที่ตอบโจทย์ที่สุดก่อนเริ่มลงมือ",
-  },
-  {
-    step: "02",
-    title: "Prototype & Design",
-    desc: "ออกแบบโครงสร้างหน้าจอและ UX ให้เห็นภาพตรงกัน พร้อมปรับรายละเอียดได้รวดเร็ว",
-  },
-  {
-    step: "03",
-    title: "Clean Engineering",
-    desc: "พัฒนาด้วยโค้ด Type-safe ที่อ่านง่าย บำรุงรักษาต่อได้ และปรับจูนความเร็วเต็มที่",
-  },
-  {
-    step: "04",
-    title: "Deploy & Support",
-    desc: "ทดสอบครบทุกเคส ส่งมอบขึ้นระบบจริง พร้อมคู่มือและการดูแลต่อยอดในอนาคต",
-  },
+const WORKFLOW_STEPS: {
+  step: string;
+  titleKey: TranslationKey;
+  descKey: TranslationKey;
+}[] = [
+  { step: "01", titleKey: "home.wf1Title", descKey: "home.wf1Desc" },
+  { step: "02", titleKey: "home.wf2Title", descKey: "home.wf2Desc" },
+  { step: "03", titleKey: "home.wf3Title", descKey: "home.wf3Desc" },
+  { step: "04", titleKey: "home.wf4Title", descKey: "home.wf4Desc" },
 ];
 
 const FALLBACK_STACK = [
@@ -114,16 +112,18 @@ export default async function HomePage() {
                 <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#dfd6c5] bg-[#fbf9f5] px-3.5 py-1.5">
                   <span className="h-2 w-2 rounded-full bg-emerald-600" />
                   <span className="font-mono text-[11px] tracking-wide text-stone-600">
-                    available_for_projects = true
+                    <T k="home.badge" />
                   </span>
                 </div>
               </FadeUp>
 
               <FadeUp delay={0.07}>
                 <h1 className="mb-5 text-4xl font-bold leading-[1.1] tracking-tight text-stone-900 sm:text-5xl lg:text-[56px]">
-                  ออกแบบและพัฒนา
+                  <T k="home.headline1" />
                   <br />
-                  <span className="warm-accent-text">ซอฟต์แวร์ที่ใช้งานได้จริง</span>
+                  <span className="warm-accent-text">
+                    <T k="home.headline2" />
+                  </span>
                 </h1>
               </FadeUp>
 
@@ -145,8 +145,7 @@ export default async function HomePage() {
 
               <FadeUp delay={0.2}>
                 <p className="mb-9 max-w-lg text-base leading-relaxed text-stone-600">
-                  Promptfolio — พื้นที่รวมผลงานด้านวิศวกรรมซอฟต์แวร์ เว็บแอปพลิเคชัน และระบบอัตโนมัติ
-                  ที่ตั้งใจสร้างขึ้นให้เร็ว สะอาดตา และแก้ปัญหาให้ธุรกิจได้จริง
+                  <T k="home.intro" />
                 </p>
               </FadeUp>
 
@@ -156,7 +155,7 @@ export default async function HomePage() {
                     href="/projects"
                     className="group inline-flex items-center gap-2 rounded-xl bg-stone-900 px-6 py-3 text-sm font-medium text-[#f6f2ea] shadow-sm transition-all duration-200 hover:bg-stone-800 hover:shadow-md"
                   >
-                    ดูผลงานทั้งหมด
+                    <T k="home.ctaProjects" />
                     <span className="transition-transform duration-200 group-hover:translate-x-0.5">
                       →
                     </span>
@@ -165,13 +164,13 @@ export default async function HomePage() {
                     href="/about#connect"
                     className="inline-flex items-center gap-2 rounded-xl border border-[#d6cbb8] bg-[#fbf9f5] px-6 py-3 text-sm font-medium text-stone-800 transition-colors duration-200 hover:border-stone-500 hover:bg-white"
                   >
-                    คุยรายละเอียดโปรเจค
+                    <T k="home.ctaContact" />
                   </Link>
                   <Link
                     href="/about"
                     className="px-2.5 py-3 text-sm font-medium text-stone-500 transition-colors hover:text-stone-900"
                   >
-                    เกี่ยวกับฉัน →
+                    <T k="home.ctaAbout" />
                   </Link>
                 </div>
               </FadeUp>
@@ -184,7 +183,7 @@ export default async function HomePage() {
                       Type-Safe
                     </p>
                     <p className="mt-0.5 text-[11px] text-stone-500">
-                      Clean Architecture
+                      <T k="home.cred1Sub" />
                     </p>
                   </div>
                   <div>
@@ -192,7 +191,7 @@ export default async function HomePage() {
                       Full-Stack
                     </p>
                     <p className="mt-0.5 text-[11px] text-stone-500">
-                      UI · API · Cloud DB
+                      <T k="home.cred2Sub" />
                     </p>
                   </div>
                   <div>
@@ -200,7 +199,7 @@ export default async function HomePage() {
                       AI-Ready
                     </p>
                     <p className="mt-0.5 text-[11px] text-stone-500">
-                      LLM &amp; LINE Bot
+                      <T k="home.cred3Sub" />
                     </p>
                   </div>
                 </div>
@@ -237,13 +236,15 @@ export default async function HomePage() {
       <section className="px-6 py-16">
         <div className="mx-auto max-w-6xl">
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            {[
-              { label: "โปรเจคทั้งหมด", code: "01 / total", value: stats.total },
-              { label: "กำลังพัฒนา", code: "02 / active", value: stats.inProgress },
-              { label: "วางแผนไว้", code: "03 / planned", value: stats.planning },
-              { label: "เสร็จสมบูรณ์", code: "04 / shipped", value: stats.completed },
-            ].map((s, i) => (
-              <FadeUp key={s.label} delay={i * 0.06}>
+            {(
+              [
+                { labelKey: "home.statTotal", code: "01 / total", value: stats.total },
+                { labelKey: "home.statActive", code: "02 / active", value: stats.inProgress },
+                { labelKey: "home.statPlanned", code: "03 / planned", value: stats.planning },
+                { labelKey: "home.statShipped", code: "04 / shipped", value: stats.completed },
+              ] as { labelKey: TranslationKey; code: string; value: number }[]
+            ).map((s, i) => (
+              <FadeUp key={s.code} delay={i * 0.06}>
                 <SpotlightCard className="p-6">
                   <span className="font-mono text-[10px] uppercase tracking-widest text-stone-400">
                     {s.code}
@@ -253,7 +254,9 @@ export default async function HomePage() {
                       to={s.value}
                       className="text-4xl font-bold tabular-nums tracking-tight text-stone-900"
                     />
-                    <span className="text-xs text-stone-500">{s.label}</span>
+                    <span className="text-xs text-stone-500">
+                      <T k={s.labelKey} />
+                    </span>
                   </div>
                 </SpotlightCard>
               </FadeUp>
@@ -272,12 +275,11 @@ export default async function HomePage() {
                   {"// capabilities"}
                 </p>
                 <h2 className="text-3xl font-bold tracking-tight text-stone-900 md:text-4xl">
-                  สิ่งที่รับออกแบบและพัฒนา
+                  <T k="home.capHeading" />
                 </h2>
               </div>
               <p className="max-w-md text-sm leading-relaxed text-stone-500">
-                ครอบคลุมทั้งหน้าบ้านที่ใช้งานลื่นไหล หลังบ้านที่เสถียร และการเชื่อมต่อ AI
-                ให้เหมาะกับขนาดงานและเป้าหมายของลูกค้า
+                <T k="home.capSub" />
               </p>
             </div>
           </FadeUp>
@@ -292,15 +294,15 @@ export default async function HomePage() {
                         {cap.code}
                       </span>
                       <span className="font-mono text-[11px] text-stone-400">
-                        {cap.subtitle}
+                        <T k={cap.subKey} />
                       </span>
                     </div>
 
                     <h3 className="mb-2 text-lg font-semibold tracking-tight text-stone-900">
-                      {cap.title}
+                      <T k={cap.titleKey} />
                     </h3>
                     <p className="mb-6 flex-1 text-sm leading-relaxed text-stone-500">
-                      {cap.desc}
+                      <T k={cap.descKey} />
                     </p>
 
                     <div className="flex flex-wrap gap-1.5 border-t border-[#ece5d7] pt-4">
@@ -332,14 +334,14 @@ export default async function HomePage() {
                     {"// selected_work"}
                   </p>
                   <h2 className="text-3xl font-bold tracking-tight text-stone-900 md:text-4xl">
-                    โปรเจคเด่น
+                    <T k="home.featuredHeading" />
                   </h2>
                 </div>
                 <Link
                   href="/projects"
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#dfd6c5] bg-[#fbf9f5] px-4 py-2 text-xs font-medium text-stone-600 transition-colors hover:border-stone-400 hover:text-stone-900"
                 >
-                  ดูทั้งหมด ({projects.length}) →
+                  <T k="home.viewAll" /> ({projects.length}) →
                 </Link>
               </div>
             </FadeUp>
@@ -364,7 +366,7 @@ export default async function HomePage() {
                 {"// workflow"}
               </p>
               <h2 className="text-3xl font-bold tracking-tight text-stone-900 md:text-4xl">
-                ขั้นตอนการทำงาน
+                <T k="home.workflowHeading" />
               </h2>
             </div>
           </FadeUp>
@@ -377,10 +379,10 @@ export default async function HomePage() {
                     {item.step}
                   </span>
                   <h3 className="mb-2 text-base font-semibold text-stone-900">
-                    {item.title}
+                    <T k={item.titleKey} />
                   </h3>
                   <p className="text-sm leading-relaxed text-stone-500">
-                    {item.desc}
+                    <T k={item.descKey} />
                   </p>
                 </div>
               </StaggerItem>
@@ -389,7 +391,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* ─── 07 · PHOTO SLIDESHOW ─── */}
+      {/* ─── 07 · PHOTO SLIDESHOW (LAZY-LOADED BELOW THE FOLD) ─── */}
       <section className="overflow-hidden py-24">
         <div className="mx-auto max-w-6xl px-6">
           <FadeUp>
@@ -399,21 +401,21 @@ export default async function HomePage() {
                   {"// life_outside_ide"}
                 </p>
                 <h2 className="text-3xl font-bold tracking-tight text-stone-900 md:text-4xl">
-                  ชีวิตนอกหน้าจอ
+                  <T k="home.journeyHeading" />
                 </h2>
               </div>
               <Link
                 href="/about"
                 className="text-sm font-medium text-stone-500 transition-colors hover:text-stone-900"
               >
-                เกี่ยวกับฉัน →
+                <T k="home.ctaAbout" />
               </Link>
             </div>
           </FadeUp>
         </div>
 
         <FadeUp delay={0.1}>
-          <PhotoSlideshow slides={slideshowPhotos} />
+          <DynamicPhotoSlideshow slides={slideshowPhotos} />
         </FadeUp>
       </section>
 
@@ -426,11 +428,10 @@ export default async function HomePage() {
                 {"// let's_work_together"}
               </p>
               <h2 className="mb-4 text-3xl font-bold tracking-tight md:text-4xl">
-                มีไอเดียหรือโปรเจคที่อยากเริ่มต้น?
+                <T k="home.ctaBannerTitle" />
               </h2>
               <p className="mx-auto mb-9 max-w-lg text-sm leading-relaxed text-stone-400 md:text-base">
-                ไม่ว่าจะเป็นเว็บแอปพลิเคชัน ระบบบริหารจัดการ LINE OA Bot หรือการเชื่อมต่อ AI
-                ทักมาพูดคุยรายละเอียดและประเมินแนวทางได้ตลอดครับ
+                <T k="home.ctaBannerDesc" />
               </p>
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <a
@@ -445,13 +446,13 @@ export default async function HomePage() {
                   href="mailto:phonlatues@gmail.com"
                   className="inline-flex items-center gap-2 rounded-xl border border-stone-700 px-6 py-3 text-sm font-medium text-stone-200 transition-colors hover:border-stone-500 hover:bg-stone-800"
                 >
-                  ส่งอีเมลติดต่อ
+                  <T k="home.ctaEmail" />
                 </a>
                 <Link
                   href="/about#connect"
                   className="inline-flex items-center gap-2 rounded-xl border border-stone-800 px-5 py-3 text-sm font-medium text-stone-400 transition-colors hover:border-stone-600 hover:text-stone-200"
                 >
-                  ช่องทางทั้งหมด
+                  <T k="home.ctaAllChannels" />
                 </Link>
               </div>
             </div>

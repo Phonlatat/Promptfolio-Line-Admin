@@ -1,6 +1,15 @@
+import type { Metadata } from "next";
 import FadeUp from "@/components/FadeUp";
 import BlocksBrowser from "@/components/BlocksBrowser";
+import { T } from "@/components/T";
 import { getCachedBlocks } from "@/lib/queries";
+
+export const revalidate = 300;
+
+export const metadata: Metadata = {
+  title: "Blocks",
+  description: "Engineering notes, technical insights, and short thoughts.",
+};
 
 export default async function BlocksPage() {
   const blocks = await getCachedBlocks();
@@ -20,7 +29,7 @@ export default async function BlocksPage() {
         </FadeUp>
         <FadeUp delay={0.13}>
           <p className="mt-4 max-w-lg text-base leading-relaxed text-stone-500">
-            สิ่งที่อยากแชร์ — ความคิด เทคนิค สิ่งที่เรียนรู้ และบันทึกระหว่างทางของการสร้างซอฟต์แวร์
+            <T k="blocks.sub" />
           </p>
         </FadeUp>
       </section>
