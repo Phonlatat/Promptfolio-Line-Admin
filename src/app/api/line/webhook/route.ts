@@ -1,9 +1,9 @@
-import { after } from "next/server";
 import { db } from "@/lib/db";
 import {
   downloadLineContent,
   getAllowedAdminUserIds,
   isAllowedLineAdmin,
+  probeLineToken,
   replyLineMessage,
   showLineLoading,
   verifyLineSignature,
@@ -40,21 +40,49 @@ import type {
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-export async function GET() {
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const probe = url.searchParams.get("probe") === "1";
+
+  const configured = {
+    lineChannelSecret: Boolean(process.env.LINE_CHANNEL_SECRET?.trim()),
+    lineChannelAccessToken: Boolean(
+      process.env.LINE_CHANNEL_ACCESS_TOKEN?.trim()
+    ),
+    lineAdminUserId: getAllowedAdminUserIds().length > 0,
+    geminiApiKey: Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim()),
+    supabaseStorage: Boolean(
+      process.env.SUPABASE_URL?.trim() &&
+        process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+    ),
+  };
+
+  if (!probe) {
+    return Response.json({
+      ok: true,
+      service: "promptfolio-line-webhook",
+      configured,
+    });
+  }
+
+  const [lineToken, pendingTable] = await Promise.all([
+    probeLineToken(),
+    db.linePendingAction
+      .count()
+      .then((count) => ({ ok: true, count }))
+      .catch((err) => ({
+        ok: false,
+        error: err instanceof Error ? err.message : "db error",
+      })),
+  ]);
+
   return Response.json({
     ok: true,
     service: "promptfolio-line-webhook",
-    configured: {
-      lineChannelSecret: Boolean(process.env.LINE_CHANNEL_SECRET?.trim()),
-      lineChannelAccessToken: Boolean(
-        process.env.LINE_CHANNEL_ACCESS_TOKEN?.trim()
-      ),
-      lineAdminUserId: getAllowedAdminUserIds().length > 0,
-      geminiApiKey: Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim()),
-      supabaseStorage: Boolean(
-        process.env.SUPABASE_URL?.trim() &&
-          process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-      ),
+    configured,
+    probe: {
+      lineToken,
+      pendingTable,
     },
   });
 }
@@ -410,25 +438,31 @@ export async function POST(request: Request) {
     return Response.json({ ok: true });
   }
 
-  const postbackEvents = events.filter((e) => e.type === "postback");
-  const asyncEvents = events.filter((e) => e.type === "message");
+  console.log(
+    `[line/webhook] received ${events.length} event(s):`,
+    events.map((e) => `${e.type}:${e.message?.type ?? "-"}`).join(", ")
+  );
 
-  // Handle postback confirmations synchronously so revalidateTag / revalidatePath execute inside the request lifecycle
-  for (const event of postbackEvents) {
-    await handlePostback(event);
-  }
-
-  // Handle AI / image upload messages asynchronously via Next.js 16 after() so LINE webhook receives 200 OK immediately
-  if (asyncEvents.length > 0) {
-    after(async () => {
-      for (const event of asyncEvents) {
+  // Process all events synchronously before returning 200 OK so Vercel serverless
+  // never terminates before LINE Reply API / revalidateTag completes.
+  const results = await Promise.allSettled(
+    events.map(async (event) => {
+      if (event.type === "postback") {
+        await handlePostback(event);
+      } else if (event.type === "message") {
         if (event.message?.type === "text") {
           await handleTextMessage(event);
         } else if (event.message?.type === "image") {
           await handleImageMessage(event);
         }
       }
-    });
+    })
+  );
+
+  for (const r of results) {
+    if (r.status === "rejected") {
+      console.error("[line/webhook] event handler rejected:", r.reason);
+    }
   }
 
   return Response.json({ ok: true });

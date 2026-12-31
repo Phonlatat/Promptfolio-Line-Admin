@@ -4,8 +4,13 @@ import type { LineMessage } from "./types";
 const LINE_API_BASE = "https://api.line.me/v2/bot";
 const LINE_DATA_BASE = "https://api-data.line.me/v2/bot";
 
+function cleanEnv(value: string | undefined): string {
+  if (!value) return "";
+  return value.trim().replace(/^["']|["']$/g, "").trim();
+}
+
 function getAccessToken(): string {
-  const token = process.env.LINE_CHANNEL_ACCESS_TOKEN?.trim();
+  const token = cleanEnv(process.env.LINE_CHANNEL_ACCESS_TOKEN);
   if (!token) {
     throw new Error("LINE_CHANNEL_ACCESS_TOKEN is not configured");
   }
@@ -16,7 +21,7 @@ export function verifyLineSignature(
   rawBody: string,
   signatureHeader: string | null
 ): boolean {
-  const secret = process.env.LINE_CHANNEL_SECRET?.trim();
+  const secret = cleanEnv(process.env.LINE_CHANNEL_SECRET);
   if (!secret || !signatureHeader) return false;
 
   const expected = crypto
@@ -32,11 +37,11 @@ export function verifyLineSignature(
 }
 
 export function getAllowedAdminUserIds(): string[] {
-  const raw = process.env.LINE_ADMIN_USER_ID?.trim();
+  const raw = cleanEnv(process.env.LINE_ADMIN_USER_ID);
   if (!raw) return [];
   return raw
     .split(",")
-    .map((id) => id.trim())
+    .map((id) => cleanEnv(id))
     .filter(Boolean);
 }
 
@@ -47,11 +52,23 @@ export function isAllowedLineAdmin(userId?: string): boolean {
   return allowed.includes(userId);
 }
 
+export async function probeLineToken(): Promise<{ ok: boolean; status: number }> {
+  try {
+    const token = getAccessToken();
+    const res = await fetch(`${LINE_API_BASE}/info`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return { ok: res.ok, status: res.status };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+
 export async function showLineLoading(
   chatId: string,
   loadingSeconds = 20
 ): Promise<void> {
-  const token = process.env.LINE_CHANNEL_ACCESS_TOKEN?.trim();
+  const token = cleanEnv(process.env.LINE_CHANNEL_ACCESS_TOKEN);
   if (!token || !chatId) return;
 
   try {
