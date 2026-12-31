@@ -17,27 +17,6 @@ function getGeminiModel() {
   return provider(modelId);
 }
 
-export async function probeGemini(): Promise<{
-  ok: boolean;
-  model: string;
-  error?: string;
-}> {
-  const model = cleanEnv(process.env.GEMINI_MODEL) || DEFAULT_MODEL;
-  try {
-    const { text } = await generateText({
-      model: getGeminiModel(),
-      prompt: "Reply with OK",
-    });
-    return { ok: Boolean(text), model };
-  } catch (err) {
-    return {
-      ok: false,
-      model,
-      error: err instanceof Error ? err.message.slice(0, 300) : "unknown error",
-    };
-  }
-}
-
 function getBangkokDateInfo() {
   const now = new Date();
   const isoDate = new Intl.DateTimeFormat("en-CA", {

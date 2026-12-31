@@ -52,18 +52,6 @@ export function isAllowedLineAdmin(userId?: string): boolean {
   return allowed.includes(userId);
 }
 
-export async function probeLineToken(): Promise<{ ok: boolean; status: number }> {
-  try {
-    const token = getAccessToken();
-    const res = await fetch(`${LINE_API_BASE}/info`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    return { ok: res.ok, status: res.status };
-  } catch {
-    return { ok: false, status: 0 };
-  }
-}
-
 export async function showLineLoading(
   chatId: string,
   loadingSeconds = 20

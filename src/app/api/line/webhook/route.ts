@@ -3,7 +3,6 @@ import {
   downloadLineContent,
   getAllowedAdminUserIds,
   isAllowedLineAdmin,
-  probeLineToken,
   replyLineMessage,
   showLineLoading,
   verifyLineSignature,
@@ -11,7 +10,6 @@ import {
 import {
   analyzePhotoWithGemini,
   parseLineCommandWithGemini,
-  probeGemini,
 } from "@/lib/line/ai";
 import {
   cancelPendingAction,
@@ -41,51 +39,21 @@ import type {
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const probe = url.searchParams.get("probe") === "1";
-
-  const configured = {
-    lineChannelSecret: Boolean(process.env.LINE_CHANNEL_SECRET?.trim()),
-    lineChannelAccessToken: Boolean(
-      process.env.LINE_CHANNEL_ACCESS_TOKEN?.trim()
-    ),
-    lineAdminUserId: getAllowedAdminUserIds().length > 0,
-    geminiApiKey: Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim()),
-    supabaseStorage: Boolean(
-      process.env.SUPABASE_URL?.trim() &&
-        process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-    ),
-  };
-
-  if (!probe) {
-    return Response.json({
-      ok: true,
-      service: "promptfolio-line-webhook",
-      configured,
-    });
-  }
-
-  const [lineToken, pendingTable, gemini] = await Promise.all([
-    probeLineToken(),
-    db.linePendingAction
-      .count()
-      .then((count) => ({ ok: true, count }))
-      .catch((err) => ({
-        ok: false,
-        error: err instanceof Error ? err.message : "db error",
-      })),
-    probeGemini(),
-  ]);
-
+export async function GET() {
   return Response.json({
     ok: true,
     service: "promptfolio-line-webhook",
-    configured,
-    probe: {
-      lineToken,
-      pendingTable,
-      gemini,
+    configured: {
+      lineChannelSecret: Boolean(process.env.LINE_CHANNEL_SECRET?.trim()),
+      lineChannelAccessToken: Boolean(
+        process.env.LINE_CHANNEL_ACCESS_TOKEN?.trim()
+      ),
+      lineAdminUserId: getAllowedAdminUserIds().length > 0,
+      geminiApiKey: Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim()),
+      supabaseStorage: Boolean(
+        process.env.SUPABASE_URL?.trim() &&
+          process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+      ),
     },
   });
 }
