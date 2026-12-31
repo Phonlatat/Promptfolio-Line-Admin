@@ -1,11 +1,13 @@
 @import "tailwindcss";
 
 :root {
-  --background: #faf9f7;
+  --background: #f6f2ea;
+  --surface: #fbf9f5;
+  --surface-alt: #efe9dd;
   --foreground: #1c1917;
-  --card: #ffffff;
-  --border: #e7e5e4;
   --muted: #78716c;
+  --border: #e2dacb;
+  --accent: #b45309;
 }
 
 @theme inline {
@@ -17,6 +19,7 @@
 
 html {
   scroll-behavior: smooth;
+  color-scheme: light;
 }
 
 body {
@@ -25,32 +28,82 @@ body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
 }
 
-/* Subtle dot-grid texture */
+/* Subtle engineering graph-paper dot matrix on warm beige */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
-  background-image: radial-gradient(circle, #d6d3d1 1px, transparent 1px);
+  background-image: radial-gradient(circle, rgba(120, 113, 108, 0.22) 1px, transparent 1px);
   background-size: 28px 28px;
-  opacity: 0.35;
+  mask-image: radial-gradient(ellipse 90% 80% at 50% 20%, #000 40%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 20%, #000 40%, transparent 100%);
+  pointer-events: none;
+  z-index: -2;
+}
+
+/* Very gentle warm sunlight wash — zero sci-fi neon */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(
+    70% 45% at 70% 0%,
+    rgba(217, 169, 114, 0.12),
+    transparent 70%
+  );
   pointer-events: none;
   z-index: -1;
 }
 
-/* Smooth card shadow */
+/* Preserved shadow helper */
 .card-shadow {
-  box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
-  transition: box-shadow 0.3s ease, transform 0.3s ease;
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04), 0 1px 3px rgba(28, 25, 23, 0.03);
+  transition: box-shadow 0.3s ease, transform 0.3s ease, border-color 0.3s ease;
 }
 .card-shadow:hover {
-  box-shadow: 0 10px 40px rgba(0,0,0,0.10), 0 4px 16px rgba(0,0,0,0.06);
-  transform: translateY(-3px);
+  box-shadow: 0 12px 32px rgba(28, 25, 23, 0.07), 0 4px 12px rgba(28, 25, 23, 0.04);
+  transform: translateY(-2px);
 }
 
-/* Number count animation */
-@keyframes count-up {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
+/* GPU-accelerated infinite marquee */
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 38s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Subtle warm ink highlight text */
+.warm-accent-text {
+  background: linear-gradient(115deg, #1c1917 0%, #78350f 55%, #b45309 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+::selection {
+  background: rgba(180, 83, 9, 0.16);
+  color: #1c1917;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
 }

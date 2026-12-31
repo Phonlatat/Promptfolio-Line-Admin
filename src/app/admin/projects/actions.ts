@@ -1,7 +1,8 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { CACHE_TAGS } from "@/lib/queries";
 
 export async function getProjects() {
   return db.project.findMany({ orderBy: { createdAt: "desc" } });
@@ -18,6 +19,7 @@ export async function createProject(data: {
   liveUrl?: string | null;
 }) {
   const project = await db.project.create({ data });
+  updateTag(CACHE_TAGS.projects);
   revalidatePath("/");
   revalidatePath("/projects");
   revalidatePath("/admin/projects");
@@ -38,6 +40,7 @@ export async function updateProject(
   }
 ) {
   const project = await db.project.update({ where: { id }, data });
+  updateTag(CACHE_TAGS.projects);
   revalidatePath("/");
   revalidatePath("/projects");
   revalidatePath(`/projects/${id}`);
@@ -47,6 +50,7 @@ export async function updateProject(
 
 export async function deleteProject(id: string) {
   await db.project.delete({ where: { id } });
+  updateTag(CACHE_TAGS.projects);
   revalidatePath("/");
   revalidatePath("/projects");
   revalidatePath("/admin/projects");

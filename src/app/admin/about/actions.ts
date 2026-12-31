@@ -1,10 +1,13 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { CACHE_TAGS } from "@/lib/queries";
 
 const PATHS = ["/about", "/", "/admin/about"];
 function revalidateAll() {
+  updateTag(CACHE_TAGS.about);
+  updateTag(CACHE_TAGS.photos);
   PATHS.forEach((p) => revalidatePath(p));
 }
 
