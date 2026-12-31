@@ -96,3 +96,18 @@ model AdminUser {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
+
+model LinePendingAction {
+  id         String   @id @default(cuid())
+  lineUserId String
+  actionType String
+  status     String   @default("pending")
+  summary    String
+  payload    Json
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([lineUserId, status, createdAt(sort: Desc)])
+  @@index([expiresAt])
+}
