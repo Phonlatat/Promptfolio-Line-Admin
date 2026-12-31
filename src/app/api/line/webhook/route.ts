@@ -11,6 +11,7 @@ import {
 import {
   analyzePhotoWithGemini,
   parseLineCommandWithGemini,
+  probeGemini,
 } from "@/lib/line/ai";
 import {
   cancelPendingAction,
@@ -65,7 +66,7 @@ export async function GET(request: Request) {
     });
   }
 
-  const [lineToken, pendingTable] = await Promise.all([
+  const [lineToken, pendingTable, gemini] = await Promise.all([
     probeLineToken(),
     db.linePendingAction
       .count()
@@ -74,6 +75,7 @@ export async function GET(request: Request) {
         ok: false,
         error: err instanceof Error ? err.message : "db error",
       })),
+    probeGemini(),
   ]);
 
   return Response.json({
@@ -83,6 +85,7 @@ export async function GET(request: Request) {
     probe: {
       lineToken,
       pendingTable,
+      gemini,
     },
   });
 }
@@ -308,10 +311,12 @@ async function handleTextMessage(event: LineWebhookEvent) {
     ]);
   } catch (err) {
     console.error("[line/webhook] handleTextMessage failed:", err);
+    const detail =
+      err instanceof Error ? err.message.slice(0, 180) : "Unknown error";
     await replyLineMessage(replyToken, [
       {
         type: "text",
-        text: "⚠️ เกิดข้อผิดพลาดในการประมวลผลคำสั่งครับ กรุณาตรวจสอบ GOOGLE_GENERATIVE_AI_API_KEY และ DATABASE_URL",
+        text: `⚠️ เกิดข้อผิดพลาดในการประมวลผลคำสั่งครับ\n\nรายละเอียด: ${detail}`,
       },
     ]).catch(() => {});
   }
@@ -369,10 +374,12 @@ async function handleImageMessage(event: LineWebhookEvent) {
     ]);
   } catch (err) {
     console.error("[line/webhook] handleImageMessage failed:", err);
+    const detail =
+      err instanceof Error ? err.message.slice(0, 180) : "Unknown error";
     await replyLineMessage(replyToken, [
       {
         type: "text",
-        text: "⚠️ อัปโหลดรูปไม่สำเร็จครับ ตรวจสอบ SUPABASE_URL และ SUPABASE_SERVICE_ROLE_KEY",
+        text: `⚠️ อัปโหลดรูปไม่สำเร็จครับ\n\nรายละเอียด: ${detail}`,
       },
     ]).catch(() => {});
   }

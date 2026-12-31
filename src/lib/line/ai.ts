@@ -1,13 +1,41 @@
 import { generateText, Output } from "ai";
-import { google } from "@ai-sdk/google";
+import { createGoogle } from "@ai-sdk/google";
 import { z } from "zod";
 import type { LinePendingAction } from "@prisma/client";
 
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
+function cleanEnv(value: string | undefined): string {
+  if (!value) return "";
+  return value.trim().replace(/^["']|["']$/g, "").trim();
+}
+
 function getGeminiModel() {
-  const modelId = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
-  return google(modelId);
+  const apiKey = cleanEnv(process.env.GOOGLE_GENERATIVE_AI_API_KEY);
+  const modelId = cleanEnv(process.env.GEMINI_MODEL) || DEFAULT_MODEL;
+  const provider = createGoogle({ apiKey });
+  return provider(modelId);
+}
+
+export async function probeGemini(): Promise<{
+  ok: boolean;
+  model: string;
+  error?: string;
+}> {
+  const model = cleanEnv(process.env.GEMINI_MODEL) || DEFAULT_MODEL;
+  try {
+    const { text } = await generateText({
+      model: getGeminiModel(),
+      prompt: "Reply with OK",
+    });
+    return { ok: Boolean(text), model };
+  } catch (err) {
+    return {
+      ok: false,
+      model,
+      error: err instanceof Error ? err.message.slice(0, 300) : "unknown error",
+    };
+  }
 }
 
 function getBangkokDateInfo() {
