@@ -51,7 +51,7 @@ export default function Navbar() {
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      className="sticky top-0 z-50 border-b border-[#e2dacb]/80 bg-[#f6f2ea]/88 backdrop-blur-md"
+      className="sticky top-0 z-50 border-b border-[#e2dacb]/80 bg-[#f6f2ea]/88 backdrop-blur-md print:hidden"
     >
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
         {/* Minimal Software Engineer Logo + Breadcrumb */}

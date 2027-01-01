@@ -11,7 +11,7 @@ export default function Footer() {
   if (pathname.startsWith("/admin")) return null;
 
   return (
-    <footer className="border-t border-[#e2dacb] bg-[#f2ece1]">
+    <footer className="border-t border-[#e2dacb] bg-[#f2ece1] print:hidden">
       <div className="mx-auto max-w-6xl px-6 py-10">
         <div className="flex flex-col items-center justify-between gap-6 md:flex-row">
           <div className="flex flex-col items-center gap-1 md:items-start">
@@ -40,6 +40,9 @@ export default function Footer() {
             </Link>
             <Link href="/about" className="transition-colors hover:text-stone-900">
               {t("nav.about")}
+            </Link>
+            <Link href="/resume" className="transition-colors hover:text-stone-900">
+              Resume
             </Link>
             <a
               href="https://github.com/Phonlatat"

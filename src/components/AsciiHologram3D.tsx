@@ -12,9 +12,9 @@ import {
   type HologramId,
 } from "@/lib/holograms/types";
 import {
-  EFFECT_START as NARUTO_EFFECT_START,
-  PACKED_B64 as NARUTO_B64,
-} from "@/lib/holograms/naruto";
+  EFFECT_START as REBORN_EFFECT_START,
+  PACKED_B64 as REBORN_B64,
+} from "@/lib/holograms/reborn";
 
 const BAND_CHARS = [
   " .·`",
@@ -31,11 +31,11 @@ const RASENGAN_CZ = 0.56;
 
 async function fetchHologramMesh(id: HologramId): Promise<DecodedHologramMesh> {
   switch (id) {
-    case "naruto":
-      return decodePackedHologram("naruto", NARUTO_B64, NARUTO_EFFECT_START);
-    case "reborn": {
-      const mod = await import("@/lib/holograms/reborn");
-      return decodePackedHologram("reborn", mod.PACKED_B64, mod.EFFECT_START);
+    case "reborn":
+      return decodePackedHologram("reborn", REBORN_B64, REBORN_EFFECT_START);
+    case "naruto": {
+      const mod = await import("@/lib/holograms/naruto");
+      return decodePackedHologram("naruto", mod.PACKED_B64, mod.EFFECT_START);
     }
     case "manutd": {
       const mod = await import("@/lib/holograms/manutd");
@@ -55,8 +55,8 @@ async function fetchHologramMesh(id: HologramId): Promise<DecodedHologramMesh> {
 export default function AsciiHologram3D() {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [mode, setMode] = useState<HologramId>("naruto");
-  const modeRef = useRef<HologramId>("naruto");
+  const [mode, setMode] = useState<HologramId>("reborn");
+  const modeRef = useRef<HologramId>("reborn");
   const [loadingId, setLoadingId] = useState<HologramId | null>(null);
   const [fps, setFps] = useState(60);
   const [isDragging, setIsDragging] = useState(false);
@@ -129,19 +129,19 @@ export default function AsciiHologram3D() {
     const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
-    // Decode default Naruto + Rasengan immediately (0ms initial paint)
-    if (!meshesRef.current.naruto) {
-      const naruto = decodePackedHologram(
-        "naruto",
-        NARUTO_B64,
-        NARUTO_EFFECT_START
+    // Decode default Reborn (Tsuna Hyper Dying Will) immediately (0ms initial paint)
+    if (!meshesRef.current.reborn) {
+      const reborn = decodePackedHologram(
+        "reborn",
+        REBORN_B64,
+        REBORN_EFFECT_START
       );
-      meshesRef.current.naruto = naruto;
+      meshesRef.current.reborn = reborn;
       currentRef.current = {
-        pos: new Float32Array(naruto.pos),
-        nor: new Float32Array(naruto.nor),
-        uv: new Float32Array(naruto.uv),
-        ink: new Float32Array(naruto.ink),
+        pos: new Float32Array(reborn.pos),
+        nor: new Float32Array(reborn.nor),
+        uv: new Float32Array(reborn.uv),
+        ink: new Float32Array(reborn.ink),
       };
     }
 
@@ -248,7 +248,7 @@ export default function AsciiHologram3D() {
       }
 
       const activeId = modeRef.current;
-      const target = meshesRef.current[activeId] ?? meshesRef.current.naruto!;
+      const target = meshesRef.current[activeId] ?? meshesRef.current.reborn!;
       const cur = currentRef.current!;
       const activeMeta = metaById[target.id];
       const activePalettes = palettes[target.id];

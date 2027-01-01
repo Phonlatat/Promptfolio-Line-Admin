@@ -14,15 +14,6 @@ export const HOLOGRAM_POINT_COUNT = 7200;
 
 export const HOLOGRAM_SHAPES: HologramMeta[] = [
   {
-    id: "naruto",
-    label: "Naruto",
-    file: "naruto_rasengan.ascii",
-    auraRgb: [14, 165, 233], // Rasengan cyan glow
-    rippleRgb: [2, 132, 199], // Rasengan chakra wave
-    skinCat: 6,
-    priorityCats: [5, 7, 0],
-  },
-  {
     id: "reborn",
     label: "Reborn",
     file: "reborn_tsuna.ascii",
@@ -30,6 +21,15 @@ export const HOLOGRAM_SHAPES: HologramMeta[] = [
     rippleRgb: [234, 88, 12],
     skinCat: 6,
     priorityCats: [4, 3, 0],
+  },
+  {
+    id: "naruto",
+    label: "Naruto",
+    file: "naruto_rasengan.ascii",
+    auraRgb: [14, 165, 233], // Rasengan cyan glow
+    rippleRgb: [2, 132, 199], // Rasengan chakra wave
+    skinCat: 6,
+    priorityCats: [5, 7, 0],
   },
   {
     id: "manutd",

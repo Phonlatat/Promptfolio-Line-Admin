@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { LinePendingAction } from "@prisma/client";
 import { db } from "@/lib/db";
 import { PROFILE_DEFAULTS } from "@/lib/profile-defaults";
+import { fetchGithubRepoContext } from "./github";
 import {
   createPendingAction,
   updatePendingActionPayload,
@@ -248,6 +249,19 @@ export async function runLineAdminAgent(params: {
       execute: async ({ photoId }) => {
         const photo = await db.photo.findUnique({ where: { id: photoId } });
         return photo ?? { error: "Photo not found" };
+      },
+    }),
+
+    fetchGithubRepo: tool({
+      description:
+        "Fetch live metadata, languages, topics, homepage URL, and README.md from a GitHub repository URL so you can auto-generate a rich Case Study (description + structured Markdown longDescription + tags + links) for proposeCreateProject or proposeUpdateProject.",
+      inputSchema: z.object({
+        url: z
+          .string()
+          .describe("GitHub repository URL, e.g. https://github.com/owner/repo"),
+      }),
+      execute: async ({ url }) => {
+        return fetchGithubRepoContext(url);
       },
     }),
 
@@ -1360,6 +1374,7 @@ ${activeContextStr}
    - If the user asks to edit, append to, polish, or rewrite an existing Project's description/longDescription -> call readProject(projectId) FIRST (unless already shown in ACTIVE EDIT FOCUS), then call proposeUpdateProject with the carefully merged text!
    - If the user asks to edit/append/rewrite an existing Block's body -> call readBlock(blockId) FIRST, then call proposeUpdateBlock!
    - If the user asks to edit their Bio/Profile -> call readAboutProfile() FIRST, then call proposeUpdateProfile!
+   - If the user provides a GitHub repository URL to create a project or generate/update a Case Study -> call fetchGithubRepo({ url }) FIRST, then synthesize a crisp 1-2 sentence description AND a well-structured Markdown longDescription (using ## Overview, ## Key Features, ## Architecture & Tech Stack sections with bullet points) and call proposeCreateProject or proposeUpdateProject!
 2. NEVER wipe existing tags or skills when the user asks to add or remove one!
    - For projects: use addTags / removeTags in proposeUpdateProject.
    - For skills: use mode="add_items" or mode="remove_items" in proposeUpdateSkills.

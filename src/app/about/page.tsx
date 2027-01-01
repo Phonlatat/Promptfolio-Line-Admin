@@ -291,6 +291,12 @@ export default async function AboutPage() {
               LinkedIn
             </a>
             <Link
+              href="/resume"
+              className="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-900/20 px-5 py-2.5 text-sm font-medium text-amber-200 transition-colors hover:border-amber-400 hover:text-white"
+            >
+              Resume / PDF ↗
+            </Link>
+            <Link
               href="/projects"
               className="inline-flex items-center gap-2 rounded-xl border border-stone-700 px-5 py-2.5 text-sm font-medium text-stone-300 transition-colors hover:border-stone-500 hover:text-white"
             >

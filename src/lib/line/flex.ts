@@ -1097,6 +1097,89 @@ export function buildAboutOverviewMessage(params: {
   };
 }
 
+export function buildClientInquiryFlexMessage(params: {
+  clientName: string;
+  contact: string;
+  projectType: string;
+  summary: string;
+  budgetOrTimeline?: string;
+  visitorLang?: string;
+}): LineMessage {
+  const fields: FieldRow[] = [
+    { label: "ผู้ติดต่อ", value: params.clientName },
+    { label: "ช่องทางติดต่อกลับ", value: params.contact },
+    { label: "ประเภทงาน", value: params.projectType },
+    { label: "รายละเอียด / บรีฟ", value: params.summary },
+  ];
+  if (params.budgetOrTimeline) {
+    fields.push({
+      label: "งบประมาณ / ระยะเวลา",
+      value: params.budgetOrTimeline,
+    });
+  }
+
+  const nowStr = new Intl.DateTimeFormat("th-TH", {
+    timeZone: "Asia/Bangkok",
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date());
+
+  return {
+    type: "flex",
+    altText: `📩 บรีฟงานใหม่จากเว็บ: ${params.clientName} (${params.projectType})`,
+    contents: {
+      type: "bubble",
+      size: "mega",
+      styles: {
+        header: { backgroundColor: COLORS.bg },
+        body: { backgroundColor: COLORS.surface },
+        footer: { backgroundColor: COLORS.bg },
+      },
+      header: {
+        type: "box",
+        layout: "vertical",
+        spacing: "xs",
+        contents: [
+          {
+            type: "text",
+            text: "📩 NEW LEAD · PORTFOLIO AI ASSISTANT",
+            size: "xxs",
+            weight: "bold",
+            color: COLORS.accent,
+          },
+          {
+            type: "text",
+            text: truncate(`${params.clientName} — ${params.projectType}`, 90),
+            size: "lg",
+            weight: "bold",
+            color: COLORS.ink,
+            wrap: true,
+          },
+        ],
+      },
+      body: {
+        type: "box",
+        layout: "vertical",
+        contents: [
+          ...fields.map(fieldBox),
+          {
+            type: "separator",
+            margin: "lg",
+            color: COLORS.border,
+          },
+          {
+            type: "text",
+            text: `รับบรีฟผ่าน AI หน้าเว็บ · ${nowStr}`,
+            size: "xxs",
+            color: COLORS.muted,
+            margin: "md",
+          },
+        ],
+      },
+    },
+  };
+}
+
 export function buildHelpMessage(): LineMessage {
   return {
     type: "text",
@@ -1106,24 +1189,23 @@ export function buildHelpMessage(): LineMessage {
       "สั่งเพิ่ม แก้ไขจากของเดิม หรือลบข้อมูลได้ทุกส่วนของเว็บ พร้อมการ์ดเปรียบเทียบ เดิม → ใหม่ ก่อนยืนยันครับ:",
       "",
       "📂 1) ดูรายการแบบการ์ด (กดปุ่ม แก้ไข/ลบ ได้เลย)",
-      '   • "ดูโปรเจกต์ทั้งหมด"',
-      '   • "ดูโน้ตล่าสุด"',
-      '   • "ดูรูปในแกลเลอรี"',
-      '   • "ดูข้อมูลหน้า About" (Profile, Skills, Experience)',
+      '   • "ดูโปรเจกต์ทั้งหมด" (/projects)',
+      '   • "ดูโน้ตล่าสุด" (/blocks)',
+      '   • "ดูรูปในแกลเลอรี" (/photos)',
+      '   • "ดูข้อมูลหน้า About" (/about)',
       "",
-      "✏️ 2) แก้ไขจากข้อมูลเดิม (AI ดึงของเดิมมาปรับให้)",
+      "🐙 2) นำเข้าโปรเจกต์ / Case Study จาก GitHub อัตโนมัติ",
+      '   • "เพิ่มโปรเจกต์จาก https://github.com/owner/repo"',
+      '   • "อัปเดต Case Study โปรเจกต์ X จาก https://github.com/..."',
+      "",
+      "✏️ 3) แก้ไขจากข้อมูลเดิม (AI ดึงของเดิมมาปรับให้)",
       '   • "แก้โปรเจกต์ Promptfolio เพิ่มแท็ก Redis แล้วเกลาคำอธิบายให้กระชับขึ้น"',
       '   • "แก้โน้ตล่าสุด เติมต่อท้ายว่าอัปเกรดเป็น Tool Calling แล้ว"',
       '   • "แก้ bio หน้า About เพิ่มว่าเชี่ยวชาญ AI Agent"',
       '   • "เพิ่ม Docker กับ K8s ในหมวด DevOps"',
-      '   • "แก้แคปชันรูปล่าสุดเป็น Tokyo · Shinjuku แล้วเปิด Slideshow"',
       "",
-      "➕ 3) เพิ่มข้อมูลใหม่ / อัปโหลดรูป",
-      '   • "จดโน้ต ..." / "เพิ่มโปรเจกต์ ..." / "เพิ่มประสบการณ์ ..."',
-      "   • ส่งรูปเข้าแชตได้เลย",
-      "",
-      "🗑️ 4) ลบข้อมูล (มีการ์ดยืนยันก่อนลบจริง)",
-      '   • "ลบโปรเจกต์ ..." / "ลบโน้ต ..." / "ลบรูปล่าสุด"',
+      "➕ 4) เพิ่มข้อมูลใหม่ / อัปโหลดรูป / ลบข้อมูล",
+      '   • "จดโน้ต ..." / "เพิ่มโปรเจกต์ ..." / ส่งรูปเข้าแชต / "ลบ..."',
     ].join("\n"),
   };
 }

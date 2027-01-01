@@ -102,6 +102,47 @@ export async function replyLineMessage(
   }
 }
 
+export async function pushLineMessage(
+  to: string,
+  messages: LineMessage[]
+): Promise<void> {
+  if (!to || messages.length === 0) return;
+
+  const token = getAccessToken();
+  const res = await fetch(`${LINE_API_BASE}/message/push`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      to,
+      messages: messages.slice(0, 5),
+    }),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    console.error(`[line] push failed (${res.status}):`, text);
+    throw new Error(`LINE push failed (${res.status}): ${text}`);
+  }
+}
+
+export async function pushToLineAdmins(
+  messages: LineMessage[]
+): Promise<{ sent: number; total: number }> {
+  const admins = getAllowedAdminUserIds();
+  if (admins.length === 0 || messages.length === 0) {
+    return { sent: 0, total: admins.length };
+  }
+
+  const results = await Promise.allSettled(
+    admins.map((adminId) => pushLineMessage(adminId, messages))
+  );
+  const sent = results.filter((r) => r.status === "fulfilled").length;
+  return { sent, total: admins.length };
+}
+
 export async function downloadLineContent(
   messageId: string
 ): Promise<{ buffer: Buffer; contentType: string }> {
