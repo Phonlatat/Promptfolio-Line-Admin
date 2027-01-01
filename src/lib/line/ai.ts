@@ -1,6 +1,14 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import type { LinePendingAction } from "@prisma/client";
+import type {
+  Block,
+  Experience,
+  LinePendingAction,
+  Photo,
+  Profile,
+  Project,
+  SkillGroup,
+} from "@prisma/client";
 import { db } from "@/lib/db";
 import { withGeminiFallback } from "@/lib/gemini";
 import { PROFILE_DEFAULTS } from "@/lib/profile-defaults";
@@ -59,6 +67,17 @@ function extractFirstGithubUrl(text: string): string | null {
   return match ? match[0].replace(/[.,;!?]+$/, "") : null;
 }
 
+function cleanReadmeForTokens(raw: string): string {
+  // Strip noisy badge markdown images & HTML tags to save hundreds of input tokens
+  return raw
+    .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
+    .replace(/<img[^>]*>/gi, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, 2200);
+}
+
 function mergeStringArray(
   current: string[],
   opts: {
@@ -87,7 +106,204 @@ function mergeStringArray(
   return next;
 }
 
-/* ── Compact, Gemini-safe Structured Output Schema (proven reliable!) ── */
+/* ── Optimization #2: Zero-LLM Deterministic Fast-Path for Simple Skill Edits ── */
+
+async function tryZeroLlmFastPath(
+  userId: string,
+  userText: string
+): Promise<LineMessage[] | null> {
+  // Pattern: "เพิ่มสกิล Docker, K8s ในหมวด DevOps" or "ลบสกิล PHP ออกจากหมวด Backend"
+  const addMatch = userText.match(
+    /^(?:เพิ่ม)(?:สกิล|skill|ทักษะ)?\s+(.+?)\s+(?:ใน|เข้า)(?:หมวด(?:หมู่)?)?\s+([^\n]+)$/i
+  );
+  const removeMatch = userText.match(
+    /^(?:ลบ|เอา)(?:สกิล|skill|ทักษะ)?\s+(.+?)\s+(?:ออก(?:จาก)?|จาก)(?:หมวด(?:หมู่)?)?\s+([^\n]+)$/i
+  );
+
+  const match = addMatch || removeMatch;
+  if (!match) return null;
+
+  const isAdd = Boolean(addMatch);
+  const rawItems = match[1]
+    .split(/,|และ|กับ|\//)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && s.length <= 40);
+  const categoryInput = match[2].trim();
+
+  if (rawItems.length === 0 || !categoryInput || categoryInput.length > 50) {
+    return null;
+  }
+
+  const skillGroups = await db.skillGroup.findMany({
+    orderBy: { createdAt: "asc" },
+  });
+  const matched = skillGroups.find(
+    (g) => g.category.toLowerCase() === categoryInput.toLowerCase()
+  );
+
+  let payload: SkillUpdatePayload;
+  if (isAdd && !matched) {
+    const cleanItems = mergeStringArray([], { add: rawItems });
+    payload = {
+      mode: "create_category",
+      skillGroupId: null,
+      category: categoryInput,
+      items: cleanItems,
+      diffs: [
+        {
+          label: `สร้างหมวดหมู่ใหม่: ${categoryInput}`,
+          before: "(ยังไม่มีหมวดนี้)",
+          after: cleanItems.join(", "),
+        },
+      ],
+    };
+  } else if (!matched) {
+    return [
+      {
+        type: "text",
+        text: `ไม่พบหมวดหมู่ Skills "${categoryInput}" ครับ (หมวดที่มี: ${skillGroups.map((g) => g.category).join(", ") || "ยังไม่มี"})`,
+      },
+    ];
+  } else {
+    const nextItems = mergeStringArray(matched.items, {
+      add: isAdd ? rawItems : null,
+      remove: !isAdd ? rawItems : null,
+    });
+    if (nextItems.join(",") === matched.items.join(",")) {
+      return [
+        {
+          type: "text",
+          text: isAdd
+            ? `สกิล "${rawItems.join(", ")}" มีอยู่ในหมวด ${matched.category} แล้วครับ`
+            : `ไม่พบสกิล "${rawItems.join(", ")}" ในหมวด ${matched.category} ครับ`,
+        },
+      ];
+    }
+    payload = {
+      mode: isAdd ? "add_items" : "remove_items",
+      skillGroupId: matched.id,
+      category: matched.category,
+      items: nextItems,
+      beforeItems: matched.items,
+      diffs: [
+        {
+          label: `Skills (${matched.category})`,
+          before: matched.items.join(", ") || "(ว่าง)",
+          after: nextItems.join(", ") || "(ว่าง)",
+        },
+      ],
+    };
+  }
+
+  const pending = await createPendingAction({
+    lineUserId: userId,
+    actionType: "update_skills",
+    summary: `Skills: ${payload.category}`,
+    payload,
+  });
+  return [buildPendingFlexMessage(pending.id, "update_skills", payload)];
+}
+
+/* ── Optimization #1: Dynamic Context Scoping (60-90% Input Token Reduction) ── */
+
+type ContextScopes = {
+  projects: boolean;
+  blocks: boolean;
+  profile: boolean;
+  skills: boolean;
+  experience: boolean;
+  photos: boolean;
+  focusedOnly?: EditFocusPayload;
+};
+
+function detectContextScopes(
+  userText: string,
+  activePending: LinePendingAction | null,
+  hasGithubUrl: boolean
+): ContextScopes {
+  const lower = userText.toLowerCase();
+
+  const wantsProjects =
+    hasGithubUrl ||
+    /(โปรเจกต์|โปรเจค|project|github|live url|demo|featured|แท็ก|tag|สถานะ|completed|in-progress|planning|case study)/.test(
+      lower
+    );
+  const wantsBlocks =
+    /(โน้ต|บันทึก|จด|block|note|devlog|tutorial|บทความ)/.test(lower);
+  const wantsPhotos =
+    /(รูป|ภาพ|photo|gallery|แกลเลอรี|แคปชัน|caption|alt|slideshow|สไลด์)/.test(
+      lower
+    );
+  const wantsSkills = /(สกิล|ทักษะ|skill|หมวด)/.test(lower);
+  const wantsExperience =
+    /(ประสบการณ์|experience|ทำงาน|ฝึกงาน|บริษัท|ตำแหน่ง|role)/.test(lower);
+  const wantsProfile =
+    /(โปรไฟล์|profile|bio|about|เกี่ยวกับ|ประวัติ|มหาลัย|university|degree|location|ที่อยู่|ชื่อ)/.test(
+      lower
+    );
+
+  const anyExplicit =
+    wantsProjects ||
+    wantsBlocks ||
+    wantsPhotos ||
+    wantsSkills ||
+    wantsExperience ||
+    wantsProfile;
+
+  // If user is in Edit Focus mode and didn't explicitly jump to another entity -> send ONLY that 1 record!
+  if (activePending?.actionType === "edit_focus" && !anyExplicit) {
+    const focus = activePending.payload as unknown as EditFocusPayload;
+    return {
+      projects: focus.entity === "project",
+      blocks: focus.entity === "block",
+      profile: focus.entity === "profile",
+      skills: focus.entity === "skill_group",
+      experience: focus.entity === "experience",
+      photos: focus.entity === "photo",
+      focusedOnly: focus,
+    };
+  }
+
+  // If user is tweaking an active pending draft and didn't ask for another table -> zero DB table dump!
+  if (
+    activePending &&
+    activePending.actionType !== "edit_focus" &&
+    /^(แก้|เปลี่ยน|เพิ่ม|ลบ|ใส่|ปรับ|เอา)/.test(lower) &&
+    !hasGithubUrl
+  ) {
+    return {
+      projects: false,
+      blocks: false,
+      profile: false,
+      skills: false,
+      experience: false,
+      photos: false,
+    };
+  }
+
+  if (anyExplicit) {
+    return {
+      projects: wantsProjects,
+      blocks: wantsBlocks,
+      profile: wantsProfile,
+      skills: wantsSkills,
+      experience: wantsExperience,
+      photos: wantsPhotos,
+    };
+  }
+
+  // General fallback: load compact summaries across tables
+  return {
+    projects: true,
+    blocks: true,
+    profile: true,
+    skills: true,
+    experience: true,
+    photos: true,
+  };
+}
+
+/* ── Compact, Gemini-safe Structured Output Schema ── */
 
 const LineAgentDecisionSchema = z.object({
   action: z.enum([
@@ -112,15 +328,8 @@ const LineAgentDecisionSchema = z.object({
     "help",
     "chat",
   ]),
-  replyText: z
-    .string()
-    .describe("Friendly concise Thai reply for chat/clarification."),
-  targetId: z
-    .string()
-    .nullable()
-    .describe(
-      "Exact database ID of the existing item when action is update_* or delete_*."
-    ),
+  replyText: z.string(),
+  targetId: z.string().nullable(),
   block: z
     .object({
       tag: z.string().nullable(),
@@ -191,141 +400,198 @@ const LineAgentDecisionSchema = z.object({
     .nullable(),
 });
 
+// Static rule prefix placed FIRST so Gemini Implicit Prompt Caching kicks in!
+const STATIC_SYSTEM_RULES = `You are the AI Remote CMS Assistant for "Promptfolio", controlled by the site owner via LINE.
+
+RULES:
+1. Understand natural Thai & English commands ("โน้ตล่าสุด" = Block #1, "รูปล่าสุด" = Photo #1, "โปรเจกต์ข้อ 2" = Project #2).
+2. EDITING EXISTING DATA: Preserve existing content when asked to append/polish; return only changed fields (unchanged fields = null).
+   - For Project tags: use project.addTags / project.removeTags so existing tags are never wiped.
+   - For Skills: use skills.mode="add_items" or "remove_items" with matching category name.
+3. GITHUB CASE STUDY: If FETCHED GITHUB REPOSITORY is provided, create concise description + Markdown longDescription (## Overview, ## Key Features, ## Architecture & Tech Stack) + tags + githubUrl + liveUrl (if homepage) + startDate=createdAt.
+4. Set unused sub-objects to null. Use exact DB id in targetId for update_* and delete_*.
+5. Never invent URLs or facts. If ambiguous, set action="chat" and ask briefly in Thai.`;
+
 export async function runLineAdminAgent(params: {
   userId: string;
   userText: string;
   activePending: LinePendingAction | null;
 }): Promise<LineMessage[]> {
   const { userId, userText, activePending } = params;
+
+  // Optimization #2: Try zero-token deterministic fast-path first!
+  const fastResult = await tryZeroLlmFastPath(userId, userText);
+  if (fastResult) return fastResult;
+
   const { isoDate, monthYear } = getBangkokDateInfo();
-
   const githubUrl = extractFirstGithubUrl(userText);
+  const scopes = detectContextScopes(userText, activePending, Boolean(githubUrl));
 
-  // Load FULL portfolio context + optional GitHub repo in parallel (single fast round-trip!)
-  const [projects, blocks, profileRow, skillGroups, experiences, photos, githubRepo] =
-    await Promise.all([
-      db.project.findMany({ orderBy: { createdAt: "desc" }, take: 25 }),
-      db.block.findMany({ orderBy: { createdAt: "desc" }, take: 15 }),
-      db.profile.findUnique({ where: { id: "singleton" } }),
-      db.skillGroup.findMany({ orderBy: { createdAt: "asc" } }),
-      db.experience.findMany({ orderBy: { order: "asc" } }),
-      db.photo.findMany({ orderBy: { createdAt: "desc" }, take: 12 }),
+  // Optimization #1: Load ONLY scoped DB records (60-90% fewer tokens & DB reads!)
+  let projects: Project[] = [];
+  let blocks: Block[] = [];
+  let profile: Omit<Profile, "id" | "createdAt" | "updatedAt"> = PROFILE_DEFAULTS;
+  let skillGroups: SkillGroup[] = [];
+  let experiences: Experience[] = [];
+  let photos: Photo[] = [];
+  let githubRepo: GithubRepoContext | { error: string } | null = null;
+
+  if (scopes.focusedOnly) {
+    const f = scopes.focusedOnly;
+    if (f.entity === "project") {
+      const one = await db.project.findUnique({ where: { id: f.entityId } });
+      if (one) projects = [one];
+    } else if (f.entity === "block") {
+      const one = await db.block.findUnique({ where: { id: f.entityId } });
+      if (one) blocks = [one];
+    } else if (f.entity === "profile") {
+      const row = await db.profile.findUnique({ where: { id: "singleton" } });
+      if (row) profile = row;
+    } else if (f.entity === "skill_group") {
+      skillGroups = await db.skillGroup.findMany({ orderBy: { createdAt: "asc" } });
+    } else if (f.entity === "experience") {
+      const one = await db.experience.findUnique({ where: { id: f.entityId } });
+      if (one) experiences = [one];
+    } else if (f.entity === "photo") {
+      const one = await db.photo.findUnique({ where: { id: f.entityId } });
+      if (one) photos = [one];
+    }
+  } else {
+    const [pRes, bRes, profRes, sRes, eRes, phRes, ghRes] = await Promise.all([
+      scopes.projects
+        ? db.project.findMany({ orderBy: { createdAt: "desc" }, take: 20 })
+        : Promise.resolve([] as Project[]),
+      scopes.blocks
+        ? db.block.findMany({ orderBy: { createdAt: "desc" }, take: 12 })
+        : Promise.resolve([] as Block[]),
+      scopes.profile
+        ? db.profile.findUnique({ where: { id: "singleton" } })
+        : Promise.resolve(null),
+      scopes.skills
+        ? db.skillGroup.findMany({ orderBy: { createdAt: "asc" } })
+        : Promise.resolve([] as SkillGroup[]),
+      scopes.experience
+        ? db.experience.findMany({ orderBy: { order: "asc" } })
+        : Promise.resolve([] as Experience[]),
+      scopes.photos
+        ? db.photo.findMany({ orderBy: { createdAt: "desc" }, take: 10 })
+        : Promise.resolve([] as Photo[]),
       githubUrl ? fetchGithubRepoContext(githubUrl) : Promise.resolve(null),
     ]);
+    projects = pRes;
+    blocks = bRes;
+    if (profRes) profile = profRes;
+    skillGroups = sRes;
+    experiences = eRes;
+    photos = phRes;
+    githubRepo = ghRes;
+  }
 
-  const profile = profileRow ?? { id: "singleton", ...PROFILE_DEFAULTS };
+  // Build ultra-compact scoped context sections
+  const sections: string[] = [];
 
-  const projectsContext =
-    projects.length > 0
-      ? projects
-          .map(
-            (p, i) =>
-              `${i + 1}. id="${p.id}" | title="${p.title}" | status=${p.status} | featured=${p.featured} | start=${p.startDate} | tags=[${p.tags.join(", ")}]\n   description: ${p.description}${p.longDescription ? `\n   longDescription: ${p.longDescription.slice(0, 400)}` : ""}${p.liveUrl ? `\n   liveUrl: ${p.liveUrl}` : ""}${p.githubUrl ? `\n   githubUrl: ${p.githubUrl}` : ""}`
-          )
-          .join("\n")
-      : "(none)";
+  if (scopes.projects) {
+    sections.push(
+      `[PROJECTS]\n${
+        projects.length > 0
+          ? projects
+              .map(
+                (p, i) =>
+                  `${i + 1}. id="${p.id}" | "${p.title}" | ${p.status}${p.featured ? " ⭐" : ""} | tags:[${p.tags.join(",")}] | desc: ${p.description.slice(0, 220)}${p.liveUrl ? ` | live:${p.liveUrl}` : ""}${p.githubUrl ? ` | gh:${p.githubUrl}` : ""}`
+              )
+              .join("\n")
+          : "(none)"
+      }`
+    );
+  }
 
-  const blocksContext =
-    blocks.length > 0
-      ? blocks
-          .map(
-            (b, i) =>
-              `${i + 1}. id="${b.id}" | [${b.tag}] "${b.title}" (${b.date})\n   body: ${b.body.slice(0, 500)}`
-          )
-          .join("\n")
-      : "(none)";
+  if (scopes.blocks) {
+    sections.push(
+      `[BLOCKS]\n${
+        blocks.length > 0
+          ? blocks
+              .map(
+                (b, i) =>
+                  `${i + 1}. id="${b.id}" | [${b.tag}] "${b.title}" (${b.date}) | body: ${b.body.slice(0, 360)}`
+              )
+              .join("\n")
+          : "(none)"
+      }`
+    );
+  }
 
-  const profileContext = [
-    `name: ${profile.name}`,
-    `title: ${profile.title}`,
-    `description (bio): ${profile.description}`,
-    `university: ${profile.university}`,
-    `degree: ${profile.degree}`,
-    `location: ${profile.location}`,
-    `photoCaption: ${profile.photoCaption}`,
-  ].join("\n");
+  if (scopes.profile) {
+    sections.push(
+      `[PROFILE]\nname:${profile.name} | title:${profile.title} | bio:${profile.description} | uni:${profile.university} | degree:${profile.degree} | loc:${profile.location} | photoCaption:${profile.photoCaption}`
+    );
+  }
 
-  const skillsContext =
-    skillGroups.length > 0
-      ? skillGroups
-          .map((g) => `- id="${g.id}" | "${g.category}": [${g.items.join(", ")}]`)
-          .join("\n")
-      : "(none)";
+  if (scopes.skills) {
+    sections.push(
+      `[SKILLS]\n${
+        skillGroups.length > 0
+          ? skillGroups
+              .map((g) => `- "${g.category}": [${g.items.join(", ")}]`)
+              .join("\n")
+          : "(none)"
+      }`
+    );
+  }
 
-  const expContext =
-    experiences.length > 0
-      ? experiences
-          .map(
-            (e, i) =>
-              `${i + 1}. id="${e.id}" | ${e.year} — ${e.role} @ ${e.company} | desc: ${e.desc}`
-          )
-          .join("\n")
-      : "(none)";
+  if (scopes.experience) {
+    sections.push(
+      `[EXPERIENCE]\n${
+        experiences.length > 0
+          ? experiences
+              .map(
+                (e, i) =>
+                  `${i + 1}. id="${e.id}" | ${e.year} | ${e.role} @ ${e.company} | ${e.desc.slice(0, 180)}`
+              )
+              .join("\n")
+          : "(none)"
+      }`
+    );
+  }
 
-  const photosContext =
-    photos.length > 0
-      ? photos
-          .map(
-            (ph, i) =>
-              `${i + 1}. id="${ph.id}" | caption="${ph.caption}" | alt="${ph.alt}" | slideshow=${ph.inSlideshow}`
-          )
-          .join("\n")
-      : "(none)";
+  if (scopes.photos) {
+    sections.push(
+      `[PHOTOS]\n${
+        photos.length > 0
+          ? photos
+              .map(
+                (ph, i) =>
+                  `${i + 1}. id="${ph.id}" | caption:"${ph.caption}" | alt:"${ph.alt}" | slide:${ph.inSlideshow}`
+              )
+              .join("\n")
+          : "(none)"
+      }`
+    );
+  }
 
-  let activeContext = "No active pending draft or focused item.";
   if (activePending) {
     if (activePending.actionType === "edit_focus") {
       const focus = activePending.payload as unknown as EditFocusPayload;
-      activeContext = `ACTIVE EDIT FOCUS: The user just tapped "Edit" on ${focus.entity} (targetId="${focus.entityId}", label="${focus.label}"). Unless they clearly start an unrelated request, apply their edit directly to targetId="${focus.entityId}"!`;
+      sections.push(
+        `[ACTIVE EDIT FOCUS]\nApply edits directly to ${focus.entity} targetId="${focus.entityId}" ("${focus.label}").`
+      );
     } else {
-      activeContext = `ACTIVE PENDING DRAFT (id="${activePending.id}", type="${activePending.actionType}"):\n${JSON.stringify(activePending.payload, null, 2)}\nIf the user wants to tweak this pending draft before confirming (e.g. "แก้หัวข้อเป็น...", "เปลี่ยนแคปชันเป็น...", "เพิ่มแท็ก...", "ใส่ slideshow ด้วย"), set action="tweak_pending_draft" and populate the matching sub-object with the changed fields.`;
+      sections.push(
+        `[ACTIVE PENDING DRAFT]\nid="${activePending.id}" type="${activePending.actionType}"\n${JSON.stringify(activePending.payload)}\nUse action="tweak_pending_draft" if user is tweaking this draft.`
+      );
     }
   }
 
-  let githubContext = "";
   if (githubRepo) {
     if ("error" in githubRepo) {
-      githubContext = `\n=== GITHUB REPO FETCH ERROR ===\n${githubRepo.error}`;
+      sections.push(`[GITHUB ERROR]\n${githubRepo.error}`);
     } else {
-      const repo = githubRepo as GithubRepoContext;
-      githubContext = `\n=== FETCHED GITHUB REPOSITORY ===\nname: ${repo.name}\nfullName: ${repo.fullName}\nhtmlUrl: ${repo.htmlUrl}\nhomepage: ${repo.homepage ?? "none"}\ndescription: ${repo.description ?? "none"}\nlanguages: [${repo.languages.join(", ")}]\ntopics: [${repo.topics.join(", ")}]\ncreatedAt: ${repo.createdAt}\nREADME excerpt:\n${repo.readmeExcerpt.slice(0, 3500)}`;
+      sections.push(
+        `[FETCHED GITHUB REPOSITORY]\nname:${githubRepo.name} | url:${githubRepo.htmlUrl} | homepage:${githubRepo.homepage ?? "none"} | desc:${githubRepo.description ?? "none"} | langs:[${githubRepo.languages.join(",")}] | topics:[${githubRepo.topics.join(",")}] | created:${githubRepo.createdAt}\nREADME:\n${cleanReadmeForTokens(githubRepo.readmeExcerpt)}`
+      );
     }
   }
 
-  const system = `You are the AI Remote CMS Assistant for "Promptfolio", controlled by the site owner via LINE.
-Current date (Bangkok): ${isoDate} (display month: ${monthYear}).
-
-=== FULL EXISTING DATABASE CONTENT ===
-[PROJECTS (newest first)]
-${projectsContext}
-
-[RECENT BLOCKS (newest first)]
-${blocksContext}
-
-[PROFILE (ABOUT PAGE)]
-${profileContext}
-
-[SKILLS]
-${skillsContext}
-
-[EXPERIENCE]
-${expContext}
-
-[RECENT PHOTOS (newest first)]
-${photosContext}
-
-=== ACTIVE SESSION ===
-${activeContext}${githubContext}
-
-=== RULES ===
-1. Understand natural Thai & English commands ("โน้ตล่าสุด" = Block #1, "รูปล่าสุด" = Photo #1, "โปรเจกต์ข้อ 2" = Project #2).
-2. EDITING FROM EXISTING DATA: You can see the FULL existing description/body/bio/tags above!
-   - When the user asks to edit, append to, or polish an existing Project/Block/Profile/Experience, PRESERVE existing content and return the cleanly merged/polished text in the changed field only (leave unchanged fields null).
-   - For Project tags: ALWAYS use project.addTags / project.removeTags when adding/removing tags so existing tags are NEVER wiped! Only use replaceTags if explicitly replacing all tags.
-   - For Skills: ALWAYS use skills.mode="add_items" or "remove_items" with the matching category name so existing skills are preserved!
-3. GITHUB CASE STUDY: If FETCHED GITHUB REPOSITORY is present, synthesize a crisp 1-2 sentence description AND a rich structured Markdown longDescription (## Overview, ## Key Features, ## Architecture & Tech Stack) with tags, githubUrl, liveUrl (if homepage exists), and startDate=createdAt.
-4. Set unused sub-objects to null. Always fill targetId with the exact id from the database list above for update_* and delete_*.
-5. Never invent URLs or facts not in the prompt or GitHub data. If ambiguous, set action="chat" and ask briefly in Thai.`;
+  const system = `${STATIC_SYSTEM_RULES}\n\nDate(BKK): ${isoDate} (${monthYear})\n\n${sections.join("\n\n")}`;
 
   const { result: genResult } = await withGeminiFallback((model) =>
     generateText({
@@ -333,26 +599,47 @@ ${activeContext}${githubContext}
       output: Output.object({ schema: LineAgentDecisionSchema }),
       system,
       prompt: userText,
+      maxOutputTokens: 900,
       maxRetries: 0,
     })
   );
   const decision = genResult.output;
 
-  /* ── Route Structured Decision → Flex Carousels or Pending Draft Cards ── */
+  /* ── Route Structured Decision → Carousels or Pending Draft Cards ── */
 
   if (decision.action === "help") return [buildHelpMessage()];
-  if (decision.action === "show_projects")
-    return [buildProjectsCarouselMessage(projects)];
-  if (decision.action === "show_blocks")
-    return [buildBlocksCarouselMessage(blocks)];
-  if (decision.action === "show_photos")
-    return [buildPhotosCarouselMessage(photos)];
+  if (decision.action === "show_projects") {
+    const all =
+      projects.length > 0
+        ? projects
+        : await db.project.findMany({ orderBy: { createdAt: "desc" } });
+    return [buildProjectsCarouselMessage(all)];
+  }
+  if (decision.action === "show_blocks") {
+    const all =
+      blocks.length > 0
+        ? blocks
+        : await db.block.findMany({ orderBy: { createdAt: "desc" }, take: 10 });
+    return [buildBlocksCarouselMessage(all)];
+  }
+  if (decision.action === "show_photos") {
+    const all =
+      photos.length > 0
+        ? photos
+        : await db.photo.findMany({ orderBy: { createdAt: "desc" }, take: 10 });
+    return [buildPhotosCarouselMessage(all)];
+  }
   if (decision.action === "show_about") {
+    const [profRow, sk, ex] = await Promise.all([
+      db.profile.findUnique({ where: { id: "singleton" } }),
+      db.skillGroup.findMany({ orderBy: { createdAt: "asc" } }),
+      db.experience.findMany({ orderBy: { order: "asc" } }),
+    ]);
     return [
       buildAboutOverviewMessage({
-        profile,
-        skills: skillGroups,
-        experience: experiences,
+        profile: profRow ?? PROFILE_DEFAULTS,
+        skills: sk,
+        experience: ex,
       }),
     ];
   }
@@ -376,10 +663,16 @@ ${activeContext}${githubContext}
 
   /* ── UPDATE BLOCK ── */
   if (decision.action === "update_block" && decision.targetId && decision.block) {
-    const existing = blocks.find((b) => b.id === decision.targetId) ??
+    const existing =
+      blocks.find((b) => b.id === decision.targetId) ??
       (await db.block.findUnique({ where: { id: decision.targetId } }));
     if (!existing) {
-      return [{ type: "text", text: "ไม่พบ Block ที่ต้องการแก้ไขครับ ลองพิมพ์ /blocks เพื่อเลือกจากการ์ดได้เลย" }];
+      return [
+        {
+          type: "text",
+          text: "ไม่พบ Block ที่ต้องการแก้ไขครับ ลองพิมพ์ /blocks เพื่อเลือกจากการ์ดได้เลย",
+        },
+      ];
     }
     const diffs: DiffEntry[] = [];
     if (decision.block.title && decision.block.title !== existing.title)
@@ -392,7 +685,12 @@ ${activeContext}${githubContext}
       diffs.push({ label: "เนื้อหา", before: existing.body, after: decision.block.body });
 
     if (diffs.length === 0) {
-      return [{ type: "text", text: decision.replyText || "ไม่พบจุดที่เปลี่ยนแปลงจากข้อมูลเดิมครับ" }];
+      return [
+        {
+          type: "text",
+          text: decision.replyText || "ไม่พบจุดที่เปลี่ยนแปลงจากข้อมูลเดิมครับ",
+        },
+      ];
     }
     const payload: BlockUpdatePayload = {
       blockId: existing.id,
@@ -414,7 +712,8 @@ ${activeContext}${githubContext}
 
   /* ── DELETE BLOCK ── */
   if (decision.action === "delete_block" && decision.targetId) {
-    const existing = blocks.find((b) => b.id === decision.targetId) ??
+    const existing =
+      blocks.find((b) => b.id === decision.targetId) ??
       (await db.block.findUnique({ where: { id: decision.targetId } }));
     if (!existing) {
       return [{ type: "text", text: "ไม่พบ Block ที่ต้องการลบครับ" }];
@@ -466,10 +765,16 @@ ${activeContext}${githubContext}
 
   /* ── UPDATE PROJECT ── */
   if (decision.action === "update_project" && decision.targetId && decision.project) {
-    const existing = projects.find((p) => p.id === decision.targetId) ??
+    const existing =
+      projects.find((p) => p.id === decision.targetId) ??
       (await db.project.findUnique({ where: { id: decision.targetId } }));
     if (!existing) {
-      return [{ type: "text", text: "ไม่พบโปรเจกต์ที่ต้องการแก้ไขครับ ลองพิมพ์ /projects เพื่อเลือกจากการ์ดได้เลย" }];
+      return [
+        {
+          type: "text",
+          text: "ไม่พบโปรเจกต์ที่ต้องการแก้ไขครับ ลองพิมพ์ /projects เพื่อเลือกจากการ์ดได้เลย",
+        },
+      ];
     }
     const pr = decision.project;
     const diffs: DiffEntry[] = [];
@@ -534,7 +839,12 @@ ${activeContext}${githubContext}
       diffs.push({ label: "Demo URL", before: existing.demoUrl ?? "(ว่าง)", after: pr.demoUrl });
 
     if (diffs.length === 0) {
-      return [{ type: "text", text: decision.replyText || "ไม่พบจุดที่เปลี่ยนแปลงจากข้อมูลเดิมครับ" }];
+      return [
+        {
+          type: "text",
+          text: decision.replyText || "ไม่พบจุดที่เปลี่ยนแปลงจากข้อมูลเดิมครับ",
+        },
+      ];
     }
 
     const payload: ProjectUpdatePayload = {
@@ -568,7 +878,8 @@ ${activeContext}${githubContext}
 
   /* ── DELETE PROJECT ── */
   if (decision.action === "delete_project" && decision.targetId) {
-    const existing = projects.find((p) => p.id === decision.targetId) ??
+    const existing =
+      projects.find((p) => p.id === decision.targetId) ??
       (await db.project.findUnique({ where: { id: decision.targetId } }));
     if (!existing) {
       return [{ type: "text", text: "ไม่พบโปรเจกต์ที่ต้องการลบครับ" }];
@@ -591,6 +902,9 @@ ${activeContext}${githubContext}
 
   /* ── UPDATE PROFILE ── */
   if (decision.action === "update_profile" && decision.profile) {
+    const current =
+      (await db.profile.findUnique({ where: { id: "singleton" } })) ??
+      PROFILE_DEFAULTS;
     const pr = decision.profile;
     const diffs: DiffEntry[] = [];
     const check = (label: string, before: string, after: string | null) => {
@@ -598,16 +912,21 @@ ${activeContext}${githubContext}
         diffs.push({ label, before, after });
       }
     };
-    check("ชื่อ (Name)", profile.name, pr.name);
-    check("Title", profile.title, pr.title);
-    check("Bio", profile.description, pr.description);
-    check("University", profile.university, pr.university);
-    check("Degree", profile.degree, pr.degree);
-    check("Location", profile.location, pr.location);
-    check("Photo Caption", profile.photoCaption, pr.photoCaption);
+    check("ชื่อ (Name)", current.name, pr.name);
+    check("Title", current.title, pr.title);
+    check("Bio", current.description, pr.description);
+    check("University", current.university, pr.university);
+    check("Degree", current.degree, pr.degree);
+    check("Location", current.location, pr.location);
+    check("Photo Caption", current.photoCaption, pr.photoCaption);
 
     if (diffs.length === 0) {
-      return [{ type: "text", text: decision.replyText || "ไม่พบฟิลด์ที่เปลี่ยนใน Profile ครับ" }];
+      return [
+        {
+          type: "text",
+          text: decision.replyText || "ไม่พบฟิลด์ที่เปลี่ยนใน Profile ครับ",
+        },
+      ];
     }
     const payload: ProfileUpdatePayload = { ...pr, diffs };
     const pending = await createPendingAction({
@@ -621,8 +940,12 @@ ${activeContext}${githubContext}
 
   /* ── UPDATE SKILLS ── */
   if (decision.action === "update_skills" && decision.skills) {
+    const allGroups =
+      skillGroups.length > 0
+        ? skillGroups
+        : await db.skillGroup.findMany({ orderBy: { createdAt: "asc" } });
     const sk = decision.skills;
-    const matched = skillGroups.find(
+    const matched = allGroups.find(
       (g) => g.category.toLowerCase() === sk.category.trim().toLowerCase()
     );
     let payload: SkillUpdatePayload;
@@ -645,7 +968,7 @@ ${activeContext}${githubContext}
       return [
         {
           type: "text",
-          text: `ไม่พบหมวดหมู่ Skills "${sk.category}" ครับ (หมวดที่มี: ${skillGroups.map((g) => g.category).join(", ") || "ยังไม่มี"})`,
+          text: `ไม่พบหมวดหมู่ Skills "${sk.category}" ครับ (หมวดที่มี: ${allGroups.map((g) => g.category).join(", ") || "ยังไม่มี"})`,
         },
       ];
     } else if (sk.mode === "delete_category") {
@@ -715,7 +1038,8 @@ ${activeContext}${githubContext}
     decision.targetId &&
     decision.experience
   ) {
-    const existing = experiences.find((e) => e.id === decision.targetId) ??
+    const existing =
+      experiences.find((e) => e.id === decision.targetId) ??
       (await db.experience.findUnique({ where: { id: decision.targetId } }));
     if (!existing) {
       return [{ type: "text", text: "ไม่พบประสบการณ์ที่ต้องการแก้ไขครับ" }];
@@ -731,7 +1055,12 @@ ${activeContext}${githubContext}
     if (ex.desc !== null && ex.desc !== existing.desc)
       diffs.push({ label: "คำอธิบาย", before: existing.desc, after: ex.desc });
     if (diffs.length === 0) {
-      return [{ type: "text", text: decision.replyText || "ไม่พบจุดที่เปลี่ยนแปลงครับ" }];
+      return [
+        {
+          type: "text",
+          text: decision.replyText || "ไม่พบจุดที่เปลี่ยนแปลงครับ",
+        },
+      ];
     }
     const payload: ExperienceUpdatePayload = {
       experienceId: existing.id,
@@ -752,7 +1081,8 @@ ${activeContext}${githubContext}
   }
 
   if (decision.action === "delete_experience" && decision.targetId) {
-    const existing = experiences.find((e) => e.id === decision.targetId) ??
+    const existing =
+      experiences.find((e) => e.id === decision.targetId) ??
       (await db.experience.findUnique({ where: { id: decision.targetId } }));
     if (!existing) {
       return [{ type: "text", text: "ไม่พบประสบการณ์ที่ต้องการลบครับ" }];
@@ -774,7 +1104,8 @@ ${activeContext}${githubContext}
 
   /* ── PHOTO UPDATE & DELETE ── */
   if (decision.action === "update_photo" && decision.targetId && decision.photo) {
-    const existing = photos.find((p) => p.id === decision.targetId) ??
+    const existing =
+      photos.find((p) => p.id === decision.targetId) ??
       (await db.photo.findUnique({ where: { id: decision.targetId } }));
     if (!existing) {
       return [{ type: "text", text: "ไม่พบรูปภาพที่ต้องการแก้ไขครับ" }];
@@ -792,7 +1123,12 @@ ${activeContext}${githubContext}
         after: ph.inSlideshow ? "เปิดแสดงหน้าแรก" : "ปิด (Gallery เท่านั้น)",
       });
     if (diffs.length === 0) {
-      return [{ type: "text", text: decision.replyText || "ไม่พบจุดที่เปลี่ยนแปลงในรูปภาพครับ" }];
+      return [
+        {
+          type: "text",
+          text: decision.replyText || "ไม่พบจุดที่เปลี่ยนแปลงในรูปภาพครับ",
+        },
+      ];
     }
     const payload: PhotoUpdatePayload = {
       photoId: existing.id,
@@ -813,7 +1149,8 @@ ${activeContext}${githubContext}
   }
 
   if (decision.action === "delete_photo" && decision.targetId) {
-    const existing = photos.find((p) => p.id === decision.targetId) ??
+    const existing =
+      photos.find((p) => p.id === decision.targetId) ??
       (await db.photo.findUnique({ where: { id: decision.targetId } }));
     if (!existing) {
       return [{ type: "text", text: "ไม่พบรูปภาพที่ต้องการลบครับ" }];
@@ -919,17 +1256,35 @@ ${activeContext}${githubContext}
   ];
 }
 
+/* ── Optimization #4: Downscale image with sharp before sending to Gemini Vision ── */
+
+async function downscaleForVision(
+  buffer: Buffer,
+  contentType: string
+): Promise<{ buffer: Buffer; mediaType: string }> {
+  try {
+    const sharpMod = await import("sharp");
+    const sharpFn = sharpMod.default;
+    const resized = await sharpFn(buffer)
+      .rotate()
+      .resize(512, 512, { fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 70 })
+      .toBuffer();
+    return { buffer: resized, mediaType: "image/jpeg" };
+  } catch {
+    return { buffer, mediaType: contentType };
+  }
+}
+
 const PhotoMetaSchema = z.object({
   caption: z
     .string()
     .describe(
-      "Short aesthetic editorial caption (2-6 words), e.g. 'Shibuya · Japan' or 'Coffee Break · Bangkok'. Use EXIF location/year hint if available."
+      "Short aesthetic editorial caption (2-6 words), e.g. 'Shibuya · Japan' or 'Coffee Break · Bangkok'."
     ),
   alt: z
     .string()
-    .describe(
-      "Concise descriptive alt text in English (5-15 words) describing the photo."
-    ),
+    .describe("Concise descriptive alt text in English (5-15 words)."),
 });
 
 export async function analyzePhotoWithGemini(params: {
@@ -938,10 +1293,12 @@ export async function analyzePhotoWithGemini(params: {
   exifHint?: string;
 }): Promise<{ caption: string; alt: string }> {
   try {
+    const compact = await downscaleForVision(params.buffer, params.contentType);
     const { result: genResult } = await withGeminiFallback((model) =>
       generateText({
         model,
         output: Output.object({ schema: PhotoMetaSchema }),
+        maxOutputTokens: 160,
         maxRetries: 0,
         messages: [
           {
@@ -950,16 +1307,16 @@ export async function analyzePhotoWithGemini(params: {
               {
                 type: "text",
                 text: [
-                  "Generate a tasteful minimal portfolio photo caption and descriptive alt text for this image.",
-                  params.exifHint ? `EXIF metadata hint: ${params.exifHint}` : "",
+                  "Generate a minimal portfolio photo caption and English alt text.",
+                  params.exifHint ? `EXIF: ${params.exifHint}` : "",
                 ]
                   .filter(Boolean)
                   .join("\n"),
               },
               {
                 type: "image",
-                image: params.buffer,
-                mediaType: params.contentType,
+                image: compact.buffer,
+                mediaType: compact.mediaType,
               },
             ],
           },

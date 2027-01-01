@@ -80,7 +80,7 @@ export default function PortfolioAssistant() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           lang,
-          messages: nextHistory.slice(-12).map((msg) => ({
+          messages: nextHistory.slice(-6).map((msg) => ({
             role: msg.role,
             content: msg.content,
           })),
