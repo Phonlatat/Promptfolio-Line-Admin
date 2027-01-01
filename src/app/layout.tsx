@@ -6,6 +6,7 @@ import Footer from "@/components/Footer";
 import MotionProvider from "@/components/MotionProvider";
 import ScrollProgress from "@/components/ScrollProgress";
 import PortfolioAssistant from "@/components/PortfolioAssistant";
+import RebornMusicPlayer from "@/components/RebornMusicPlayer";
 import { LanguageProvider } from "@/components/LanguageProvider";
 
 const geistSans = Geist({
@@ -73,6 +74,7 @@ export default function RootLayout({
             <Navbar />
             <main className="flex-1">{children}</main>
             <Footer />
+            <RebornMusicPlayer />
             <PortfolioAssistant />
           </MotionProvider>
         </LanguageProvider>

@@ -102,8 +102,84 @@ body::after {
   color: #1c1917;
 }
 
+/* Reborn Dying Will Sky Flame animations */
+@keyframes reborn-ring-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes reborn-flame-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 4px rgba(245, 158, 11, 0.75));
+  }
+  50% {
+    filter: drop-shadow(0 0 10px rgba(254, 240, 138, 0.95));
+  }
+}
+
+@keyframes reborn-ember-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(6px, -68px, 0) scale(0.35);
+    opacity: 0;
+  }
+}
+
+.reborn-ring-spin {
+  animation: reborn-ring-rotate 11s linear infinite;
+  will-change: transform;
+}
+
+.reborn-flame-flicker {
+  animation: reborn-flame-pulse 1.15s ease-in-out infinite;
+}
+
+.reborn-ember {
+  animation: reborn-ember-rise 2s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+.reborn-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 14px;
+  width: 14px;
+  border-radius: 9999px;
+  background: #1c1917;
+  border: 2px solid #f59e0b;
+  box-shadow: 0 1px 4px rgba(28, 25, 23, 0.25);
+  transition: transform 0.15s ease;
+}
+
+.reborn-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.reborn-slider::-moz-range-thumb {
+  height: 14px;
+  width: 14px;
+  border-radius: 9999px;
+  background: #1c1917;
+  border: 2px solid #f59e0b;
+  box-shadow: 0 1px 4px rgba(28, 25, 23, 0.25);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-marquee {
+  .animate-marquee,
+  .reborn-ring-spin,
+  .reborn-flame-flicker,
+  .reborn-ember {
     animation: none;
   }
 }
