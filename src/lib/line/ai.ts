@@ -592,16 +592,19 @@ export async function runLineAdminAgent(params: {
   }
 
   const system = `${STATIC_SYSTEM_RULES}\n\nDate(BKK): ${isoDate} (${monthYear})\n\n${sections.join("\n\n")}`;
+  const isGithubCaseStudy = Boolean(githubRepo && !("error" in githubRepo));
 
-  const { result: genResult } = await withGeminiFallback((model) =>
-    generateText({
-      model,
-      output: Output.object({ schema: LineAgentDecisionSchema }),
-      system,
-      prompt: userText,
-      maxOutputTokens: 900,
-      maxRetries: 0,
-    })
+  const { result: genResult } = await withGeminiFallback(
+    (model, _modelId, providerOptions) =>
+      generateText({
+        model,
+        output: Output.object({ schema: LineAgentDecisionSchema }),
+        system,
+        prompt: userText,
+        maxOutputTokens: isGithubCaseStudy ? 1300 : 900,
+        maxRetries: 0,
+        providerOptions,
+      })
   );
   const decision = genResult.output;
 
@@ -1294,13 +1297,15 @@ export async function analyzePhotoWithGemini(params: {
 }): Promise<{ caption: string; alt: string }> {
   try {
     const compact = await downscaleForVision(params.buffer, params.contentType);
-    const { result: genResult } = await withGeminiFallback((model) =>
-      generateText({
-        model,
-        output: Output.object({ schema: PhotoMetaSchema }),
-        maxOutputTokens: 160,
-        maxRetries: 0,
-        messages: [
+    const { result: genResult } = await withGeminiFallback(
+      (model, _modelId, providerOptions) =>
+        generateText({
+          model,
+          output: Output.object({ schema: PhotoMetaSchema }),
+          maxOutputTokens: 160,
+          maxRetries: 0,
+          providerOptions,
+          messages: [
           {
             role: "user",
             content: [

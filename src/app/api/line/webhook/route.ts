@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { isHighDemandError, isQuotaError } from "@/lib/gemini";
 import { PROFILE_DEFAULTS } from "@/lib/profile-defaults";
 import {
   downloadLineContent,
@@ -195,16 +196,16 @@ async function handleTextMessage(event: LineWebhookEvent) {
     console.error("[line/webhook] handleTextMessage failed:", err);
     const rawDetail =
       err instanceof Error ? err.message : "Unknown error";
-    const isQuota =
-      rawDetail.toLowerCase().includes("quota") ||
-      rawDetail.toLowerCase().includes("429") ||
-      rawDetail.toLowerCase().includes("resource_exhausted");
+    const isQuota = isQuotaError(err);
+    const isHighDemand = isHighDemandError(err);
     await replyLineMessage(replyToken, [
       {
         type: "text",
         text: isQuota
           ? "⚠️ โควตา Gemini API (Google AI Studio) เต็มชั่วคราวทุกโมเดลสำรองครับ\n\n• ตรวจสอบโควตา/Billing ได้ที่ https://aistudio.google.com/apikey\n• ระหว่างนี้คำสั่ง /projects /blocks /photos /about และปุ่มกดบนการ์ดยังใช้งานได้ปกติครับ"
-          : `⚠️ เกิดข้อผิดพลาดในการประมวลผลคำสั่งครับ\n\nรายละเอียด: ${rawDetail.slice(0, 220)}`,
+          : isHighDemand
+            ? "⏳ ตอนนี้เซิร์ฟเวอร์ Gemini มีผู้ใช้งานหนาแน่นชั่วคราวทุกโมเดลสำรองครับ\n\nลองส่งคำสั่งเดิมซ้ำอีกครั้งใน 10-30 วินาที หรือใช้คำสั่ง /projects /blocks /photos /about ได้ทันทีครับ"
+            : `⚠️ เกิดข้อผิดพลาดในการประมวลผลคำสั่งครับ\n\nรายละเอียด: ${rawDetail.slice(0, 220)}`,
       },
     ]).catch(() => {});
   }
