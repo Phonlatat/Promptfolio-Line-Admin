@@ -1,22 +1,47 @@
-import type { Block, Project } from "@prisma/client";
 import type {
+  Block,
+  Experience,
+  Photo,
+  Profile,
+  Project,
+  SkillGroup,
+} from "@prisma/client";
+import type {
+  BlockDeletePayload,
   BlockDraftPayload,
+  BlockUpdatePayload,
+  DiffEntry,
+  ExperienceDeletePayload,
+  ExperienceDraftPayload,
+  ExperienceUpdatePayload,
   LineActionType,
   LineMessage,
+  PendingPayload,
+  PhotoDeletePayload,
   PhotoDraftPayload,
+  PhotoUpdatePayload,
+  ProfileUpdatePayload,
+  ProjectDeletePayload,
   ProjectDraftPayload,
   ProjectUpdatePayload,
+  SkillUpdatePayload,
 } from "./types";
 
+// Warm Minimal Software Engineer Flex Palette (matches #f6f2ea / #fbf9f5 / #e2dacb / amber-800 / stone-900)
 const COLORS = {
-  bg: "#FAF9F6",
-  border: "#E7E5E4",
+  bg: "#F6F2EA",
+  surface: "#FBF9F5",
+  recessed: "#EFE9DD",
+  border: "#E2DACB",
   ink: "#1C1917",
   muted: "#78716C",
-  badgeBg: "#F5F5F4",
+  accent: "#B45309",
   confirm: "#1C1917",
   confirmAlt: "#44403C",
-  cancel: "#A8A29E",
+  danger: "#DC2626",
+  dangerBg: "#FEF2F2",
+  dangerBorder: "#FECACA",
+  diffAfterBg: "#F3EDE1",
 };
 
 interface FieldRow {
@@ -28,6 +53,10 @@ function truncate(text: string, max: number): string {
   const trimmed = text.trim();
   if (trimmed.length <= max) return trimmed;
   return `${trimmed.slice(0, max - 1)}…`;
+}
+
+function isPublicHttpsUrl(url?: string | null): url is string {
+  return Boolean(url && url.startsWith("https://"));
 }
 
 function fieldBox(row: FieldRow) {
@@ -46,9 +75,45 @@ function fieldBox(row: FieldRow) {
       },
       {
         type: "text",
-        text: truncate(row.value || "-", 400),
+        text: truncate(row.value || "-", 380),
         size: "sm",
         color: COLORS.ink,
+        wrap: true,
+      },
+    ],
+  };
+}
+
+function diffBox(diff: DiffEntry) {
+  return {
+    type: "box",
+    layout: "vertical",
+    spacing: "xs",
+    margin: "md",
+    paddingAll: "10px",
+    backgroundColor: COLORS.diffAfterBg,
+    cornerRadius: "8px",
+    contents: [
+      {
+        type: "text",
+        text: diff.label,
+        size: "xs",
+        color: COLORS.accent,
+        weight: "bold",
+      },
+      {
+        type: "text",
+        text: `เดิม: ${truncate(diff.before || "(ว่าง)", 180)}`,
+        size: "xs",
+        color: COLORS.muted,
+        wrap: true,
+      },
+      {
+        type: "text",
+        text: `ใหม่: ${truncate(diff.after || "(ลบออก)", 260)}`,
+        size: "sm",
+        color: COLORS.ink,
+        weight: "bold",
         wrap: true,
       },
     ],
@@ -59,9 +124,12 @@ function buildConfirmCard(params: {
   pendingId: string;
   badge: string;
   title: string;
-  fields: FieldRow[];
+  fields?: FieldRow[];
+  diffs?: DiffEntry[];
   heroUrl?: string;
   isPhoto?: boolean;
+  isDanger?: boolean;
+  confirmLabel?: string;
 }): LineMessage {
   const footerContents: Record<string, unknown>[] = params.isPhoto
     ? [
@@ -105,13 +173,15 @@ function buildConfirmCard(params: {
         {
           type: "button",
           style: "primary",
-          color: COLORS.confirm,
+          color: params.isDanger ? COLORS.danger : COLORS.confirm,
           height: "sm",
           action: {
             type: "postback",
-            label: "ยืนยันเผยแพร่ขึ้นเว็บ",
+            label:
+              params.confirmLabel ??
+              (params.isDanger ? "ยืนยันการลบถาวร" : "ยืนยันเผยแพร่ขึ้นเว็บ"),
             data: `action=confirm&id=${params.pendingId}`,
-            displayText: "ยืนยันเผยแพร่",
+            displayText: params.isDanger ? "ยืนยันการลบ" : "ยืนยันเผยแพร่",
           },
         },
         {
@@ -127,12 +197,39 @@ function buildConfirmCard(params: {
         },
       ];
 
+  const bodyItems: Record<string, unknown>[] = [];
+  if (params.diffs && params.diffs.length > 0) {
+    bodyItems.push(...params.diffs.map(diffBox));
+  }
+  if (params.fields && params.fields.length > 0) {
+    bodyItems.push(...params.fields.map(fieldBox));
+  }
+  bodyItems.push(
+    {
+      type: "separator",
+      margin: "lg",
+      color: COLORS.border,
+    },
+    {
+      type: "text",
+      text: params.isDanger
+        ? "การลบจะไม่สามารถกู้คืนได้ กรุณาตรวจสอบให้แน่ใจก่อนกดยืนยัน"
+        : "พิมพ์แก้ไขเพิ่มเติมได้ทันที หรือกดยืนยันภายใน 30 นาที",
+      size: "xxs",
+      color: params.isDanger ? COLORS.danger : COLORS.muted,
+      margin: "md",
+      wrap: true,
+    }
+  );
+
   const bubble: Record<string, unknown> = {
     type: "bubble",
     size: "mega",
     styles: {
-      header: { backgroundColor: COLORS.bg },
-      body: { backgroundColor: "#FFFFFF" },
+      header: {
+        backgroundColor: params.isDanger ? COLORS.dangerBg : COLORS.bg,
+      },
+      body: { backgroundColor: COLORS.surface },
       footer: { backgroundColor: COLORS.bg },
     },
     header: {
@@ -145,7 +242,7 @@ function buildConfirmCard(params: {
           text: params.badge,
           size: "xxs",
           weight: "bold",
-          color: COLORS.muted,
+          color: params.isDanger ? COLORS.danger : COLORS.accent,
         },
         {
           type: "text",
@@ -160,22 +257,7 @@ function buildConfirmCard(params: {
     body: {
       type: "box",
       layout: "vertical",
-      contents: [
-        ...params.fields.map(fieldBox),
-        {
-          type: "separator",
-          margin: "lg",
-          color: COLORS.border,
-        },
-        {
-          type: "text",
-          text: "พิมพ์แก้ไขเพิ่มเติมได้ทันที หรือกดยืนยันภายใน 30 นาที",
-          size: "xxs",
-          color: COLORS.muted,
-          margin: "md",
-          wrap: true,
-        },
-      ],
+      contents: bodyItems,
     },
     footer: {
       type: "box",
@@ -185,7 +267,7 @@ function buildConfirmCard(params: {
     },
   };
 
-  if (params.heroUrl) {
+  if (isPublicHttpsUrl(params.heroUrl)) {
     bubble.hero = {
       type: "image",
       url: params.heroUrl,
@@ -205,12 +287,9 @@ function buildConfirmCard(params: {
 export function buildPendingFlexMessage(
   pendingId: string,
   actionType: LineActionType,
-  payload:
-    | BlockDraftPayload
-    | ProjectDraftPayload
-    | ProjectUpdatePayload
-    | PhotoDraftPayload
+  payload: PendingPayload
 ): LineMessage {
+  /* ── Blocks ── */
   if (actionType === "create_block") {
     const p = payload as BlockDraftPayload;
     return buildConfirmCard({
@@ -224,13 +303,43 @@ export function buildPendingFlexMessage(
     });
   }
 
+  if (actionType === "update_block") {
+    const p = payload as BlockUpdatePayload;
+    return buildConfirmCard({
+      pendingId,
+      badge: "DRAFT · UPDATE BLOCK",
+      title: p.blockTitle,
+      diffs: p.diffs,
+      fields:
+        !p.diffs || p.diffs.length === 0
+          ? [{ label: "การเปลี่ยนแปลง", value: "อัปเดตเนื้อหา Block" }]
+          : undefined,
+      confirmLabel: "ยืนยันการแก้ไข Block",
+    });
+  }
+
+  if (actionType === "delete_block") {
+    const p = payload as BlockDeletePayload;
+    return buildConfirmCard({
+      pendingId,
+      badge: "CONFIRM · DELETE BLOCK",
+      title: p.title,
+      isDanger: true,
+      fields: [
+        { label: "Tag / Date", value: `${p.tag} · ${p.date}` },
+        { label: "ตัวอย่างเนื้อหา", value: p.bodyPreview },
+      ],
+    });
+  }
+
+  /* ── Projects ── */
   if (actionType === "create_project") {
     const p = payload as ProjectDraftPayload;
     const fields: FieldRow[] = [
       { label: "คำอธิบาย", value: p.description },
       {
         label: "Status / Featured",
-        value: `${p.status} · ${p.featured ? "Featured" : "Normal"} · เริ่ม ${p.startDate}`,
+        value: `${p.status} · ${p.featured ? "Featured ⭐" : "Normal"} · เริ่ม ${p.startDate}`,
       },
       { label: "Tech Stack", value: p.tags.join(", ") || "-" },
     ];
@@ -245,7 +354,6 @@ export function buildPendingFlexMessage(
     if (links.length > 0) {
       fields.push({ label: "Links", value: links.join("\n") });
     }
-
     return buildConfirmCard({
       pendingId,
       badge: "DRAFT · NEW PROJECT",
@@ -256,29 +364,130 @@ export function buildPendingFlexMessage(
 
   if (actionType === "update_project") {
     const p = payload as ProjectUpdatePayload;
-    const changes: FieldRow[] = [];
-    if (p.title) changes.push({ label: "ชื่อใหม่", value: p.title });
-    if (p.status) changes.push({ label: "Status ใหม่", value: p.status });
-    if (p.description) changes.push({ label: "คำอธิบายใหม่", value: p.description });
-    if (p.longDescription)
-      changes.push({ label: "รายละเอียดเพิ่มเติม", value: p.longDescription });
-    if (p.tags && p.tags.length > 0)
-      changes.push({ label: "Tech Stack", value: p.tags.join(", ") });
-    if (typeof p.featured === "boolean")
-      changes.push({ label: "Featured", value: p.featured ? "Yes" : "No" });
-    if (p.endDate) changes.push({ label: "End Date", value: p.endDate });
-    if (p.githubUrl) changes.push({ label: "GitHub URL", value: p.githubUrl });
-    if (p.liveUrl) changes.push({ label: "Live URL", value: p.liveUrl });
-    if (p.demoUrl) changes.push({ label: "Demo URL", value: p.demoUrl });
-
     return buildConfirmCard({
       pendingId,
       badge: "DRAFT · UPDATE PROJECT",
       title: p.projectTitle,
+      diffs: p.diffs,
       fields:
-        changes.length > 0
-          ? changes
-          : [{ label: "การเปลี่ยนแปลง", value: "อัปเดตข้อมูลโปรเจกต์" }],
+        !p.diffs || p.diffs.length === 0
+          ? [{ label: "การเปลี่ยนแปลง", value: "อัปเดตข้อมูลโปรเจกต์" }]
+          : undefined,
+      confirmLabel: "ยืนยันการแก้ไขโปรเจกต์",
+    });
+  }
+
+  if (actionType === "delete_project") {
+    const p = payload as ProjectDeletePayload;
+    return buildConfirmCard({
+      pendingId,
+      badge: "CONFIRM · DELETE PROJECT",
+      title: p.title,
+      isDanger: true,
+      fields: [
+        { label: "Status", value: p.status },
+        { label: "Tech Stack", value: p.tags.join(", ") || "-" },
+        { label: "คำอธิบาย", value: p.descriptionPreview },
+      ],
+    });
+  }
+
+  /* ── Profile ── */
+  if (actionType === "update_profile") {
+    const p = payload as ProfileUpdatePayload;
+    return buildConfirmCard({
+      pendingId,
+      badge: "DRAFT · UPDATE PROFILE",
+      title: "ข้อมูลโปรไฟล์หน้า About",
+      diffs: p.diffs,
+      confirmLabel: "ยืนยันอัปเดต Profile",
+    });
+  }
+
+  /* ── Skills ── */
+  if (actionType === "update_skills") {
+    const p = payload as SkillUpdatePayload;
+    const isDeleteCat = p.mode === "delete_category";
+    return buildConfirmCard({
+      pendingId,
+      badge: isDeleteCat
+        ? "CONFIRM · DELETE SKILL GROUP"
+        : "DRAFT · UPDATE SKILLS",
+      title: `หมวด: ${p.category}`,
+      isDanger: isDeleteCat,
+      diffs: p.diffs,
+      fields:
+        !p.diffs || p.diffs.length === 0
+          ? [{ label: "Skills", value: p.items.join(", ") || "(ว่าง)" }]
+          : undefined,
+      confirmLabel: isDeleteCat ? "ยืนยันลบหมวดหมู่" : "ยืนยันอัปเดต Skills",
+    });
+  }
+
+  /* ── Experience ── */
+  if (actionType === "create_experience") {
+    const p = payload as ExperienceDraftPayload;
+    return buildConfirmCard({
+      pendingId,
+      badge: "DRAFT · NEW EXPERIENCE",
+      title: `${p.role} (${p.year})`,
+      fields: [
+        { label: "บริษัท / สถาบัน", value: p.company || "-" },
+        { label: "คำอธิบาย", value: p.desc || "-" },
+      ],
+    });
+  }
+
+  if (actionType === "update_experience") {
+    const p = payload as ExperienceUpdatePayload;
+    return buildConfirmCard({
+      pendingId,
+      badge: "DRAFT · UPDATE EXPERIENCE",
+      title: p.experienceLabel,
+      diffs: p.diffs,
+      confirmLabel: "ยืนยันแก้ไขประสบการณ์",
+    });
+  }
+
+  if (actionType === "delete_experience") {
+    const p = payload as ExperienceDeletePayload;
+    return buildConfirmCard({
+      pendingId,
+      badge: "CONFIRM · DELETE EXPERIENCE",
+      title: `${p.role} (${p.year})`,
+      isDanger: true,
+      fields: [{ label: "บริษัท / สถาบัน", value: p.company || "-" }],
+    });
+  }
+
+  /* ── Photos ── */
+  if (actionType === "update_photo") {
+    const p = payload as PhotoUpdatePayload;
+    return buildConfirmCard({
+      pendingId,
+      badge: "DRAFT · UPDATE PHOTO",
+      title: p.currentCaption || "Gallery Photo",
+      heroUrl: p.src,
+      diffs: p.diffs,
+      confirmLabel: "ยืนยันแก้ไขรูปภาพ",
+    });
+  }
+
+  if (actionType === "delete_photo") {
+    const p = payload as PhotoDeletePayload;
+    return buildConfirmCard({
+      pendingId,
+      badge: "CONFIRM · DELETE PHOTO",
+      title: p.caption || "Gallery Photo",
+      heroUrl: p.src,
+      isDanger: true,
+      fields: [
+        { label: "Alt Text", value: p.alt || "-" },
+        {
+          label: "Slideshow",
+          value: p.inSlideshow ? "กำลังแสดงบนหน้าแรก" : "Gallery เท่านั้น",
+        },
+      ],
     });
   }
 
@@ -300,42 +509,591 @@ export function buildPendingFlexMessage(
   });
 }
 
-export function buildProjectsListMessage(projects: Project[]): LineMessage {
+/* ── Interactive Flex Carousels (Browse & Tap to Edit / Delete) ─────── */
+
+export function buildProjectsCarouselMessage(projects: Project[]): LineMessage {
   if (projects.length === 0) {
     return { type: "text", text: "ยังไม่มีโปรเจกต์ในฐานข้อมูลครับ" };
   }
 
-  const statusIcon: Record<string, string> = {
-    completed: "✅",
-    "in-progress": "🚧",
-    planning: "📝",
+  const statusLabel: Record<string, string> = {
+    completed: "✅ เสร็จแล้ว",
+    "in-progress": "🚧 กำลังพัฒนา",
+    planning: "📝 วางแผน",
   };
 
-  const lines = projects.map((p, idx) => {
-    const icon = statusIcon[p.status] ?? "•";
-    const star = p.featured ? " ⭐" : "";
-    const tags = p.tags.slice(0, 4).join(", ");
-    return `${idx + 1}. ${icon} ${p.title}${star}\n   status: ${p.status}${tags ? ` · ${tags}` : ""}`;
-  });
+  const bubbles = projects.slice(0, 10).map((p) => ({
+    type: "bubble",
+    size: "kilo",
+    styles: {
+      header: { backgroundColor: COLORS.bg },
+      body: { backgroundColor: COLORS.surface },
+      footer: { backgroundColor: COLORS.bg },
+    },
+    header: {
+      type: "box",
+      layout: "vertical",
+      spacing: "xs",
+      contents: [
+        {
+          type: "text",
+          text: `${statusLabel[p.status] ?? p.status}${p.featured ? " · ⭐ Featured" : ""}`,
+          size: "xxs",
+          weight: "bold",
+          color: COLORS.accent,
+        },
+        {
+          type: "text",
+          text: truncate(p.title, 60),
+          size: "md",
+          weight: "bold",
+          color: COLORS.ink,
+          wrap: true,
+        },
+      ],
+    },
+    body: {
+      type: "box",
+      layout: "vertical",
+      spacing: "sm",
+      contents: [
+        {
+          type: "text",
+          text: truncate(p.description, 120),
+          size: "xs",
+          color: COLORS.ink,
+          wrap: true,
+        },
+        {
+          type: "text",
+          text: p.tags.length > 0 ? p.tags.slice(0, 5).join(" · ") : "No tags",
+          size: "xxs",
+          color: COLORS.muted,
+          wrap: true,
+        },
+      ],
+    },
+    footer: {
+      type: "box",
+      layout: "vertical",
+      spacing: "xs",
+      contents: [
+        {
+          type: "button",
+          style: "primary",
+          color: COLORS.confirm,
+          height: "sm",
+          action: {
+            type: "postback",
+            label: "✏️ แก้ไขรายการนี้",
+            data: `action=focus&entity=project&id=${p.id}`,
+            displayText: `เลือกแก้ไขโปรเจกต์: ${truncate(p.title, 40)}`,
+          },
+        },
+        {
+          type: "box",
+          layout: "horizontal",
+          spacing: "xs",
+          contents: [
+            {
+              type: "button",
+              style: "secondary",
+              height: "sm",
+              flex: 3,
+              action: {
+                type: "postback",
+                label: p.featured ? "ถอด ⭐" : "⭐ Featured",
+                data: `action=toggle_featured&id=${p.id}`,
+                displayText: `สลับ Featured: ${truncate(p.title, 30)}`,
+              },
+            },
+            {
+              type: "button",
+              style: "secondary",
+              height: "sm",
+              flex: 2,
+              action: {
+                type: "postback",
+                label: "🗑️ ลบ",
+                data: `action=ask_delete&entity=project&id=${p.id}`,
+                displayText: `ขอลบโปรเจกต์: ${truncate(p.title, 30)}`,
+              },
+            },
+          ],
+        },
+      ],
+    },
+  }));
 
   return {
-    type: "text",
-    text: `📁 Projects ทั้งหมด (${projects.length})\n\n${lines.join("\n\n")}`,
+    type: "flex",
+    altText: `📁 Projects ทั้งหมด (${projects.length} รายการ) — กดเลือกเพื่อแก้ไขหรือลบ`,
+    contents: {
+      type: "carousel",
+      contents: bubbles,
+    },
   };
 }
 
-export function buildBlocksListMessage(blocks: Block[]): LineMessage {
+export function buildBlocksCarouselMessage(blocks: Block[]): LineMessage {
   if (blocks.length === 0) {
     return { type: "text", text: "ยังไม่มี Block/Note ในฐานข้อมูลครับ" };
   }
 
-  const lines = blocks.slice(0, 10).map((b, idx) => {
-    return `${idx + 1}. [${b.tag}] ${b.title} (${b.date})\n   ${truncate(b.body, 90)}`;
+  const bubbles = blocks.slice(0, 10).map((b) => ({
+    type: "bubble",
+    size: "kilo",
+    styles: {
+      header: { backgroundColor: COLORS.bg },
+      body: { backgroundColor: COLORS.surface },
+      footer: { backgroundColor: COLORS.bg },
+    },
+    header: {
+      type: "box",
+      layout: "vertical",
+      spacing: "xs",
+      contents: [
+        {
+          type: "text",
+          text: `[${b.tag}] · ${b.date || "-"}`,
+          size: "xxs",
+          weight: "bold",
+          color: COLORS.accent,
+        },
+        {
+          type: "text",
+          text: truncate(b.title, 60),
+          size: "md",
+          weight: "bold",
+          color: COLORS.ink,
+          wrap: true,
+        },
+      ],
+    },
+    body: {
+      type: "box",
+      layout: "vertical",
+      contents: [
+        {
+          type: "text",
+          text: truncate(b.body, 150),
+          size: "xs",
+          color: COLORS.ink,
+          wrap: true,
+        },
+      ],
+    },
+    footer: {
+      type: "box",
+      layout: "horizontal",
+      spacing: "xs",
+      contents: [
+        {
+          type: "button",
+          style: "primary",
+          color: COLORS.confirm,
+          height: "sm",
+          flex: 3,
+          action: {
+            type: "postback",
+            label: "✏️ แก้ไข",
+            data: `action=focus&entity=block&id=${b.id}`,
+            displayText: `เลือกแก้ไข Block: ${truncate(b.title, 40)}`,
+          },
+        },
+        {
+          type: "button",
+          style: "secondary",
+          height: "sm",
+          flex: 2,
+          action: {
+            type: "postback",
+            label: "🗑️ ลบ",
+            data: `action=ask_delete&entity=block&id=${b.id}`,
+            displayText: `ขอลบ Block: ${truncate(b.title, 30)}`,
+          },
+        },
+      ],
+    },
+  }));
+
+  return {
+    type: "flex",
+    altText: `🗒️ Blocks ล่าสุด (${blocks.length} รายการ) — กดเลือกเพื่อแก้ไขหรือลบ`,
+    contents: {
+      type: "carousel",
+      contents: bubbles,
+    },
+  };
+}
+
+export function buildPhotosCarouselMessage(photos: Photo[]): LineMessage {
+  if (photos.length === 0) {
+    return { type: "text", text: "ยังไม่มีรูปภาพใน Gallery ครับ" };
+  }
+
+  const bubbles = photos.slice(0, 10).map((p) => {
+    const bubble: Record<string, unknown> = {
+      type: "bubble",
+      size: "kilo",
+      styles: {
+        body: { backgroundColor: COLORS.surface },
+        footer: { backgroundColor: COLORS.bg },
+      },
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "xs",
+        contents: [
+          {
+            type: "text",
+            text: p.inSlideshow ? "🎞️ Slideshow ON" : "🖼️ Gallery Only",
+            size: "xxs",
+            weight: "bold",
+            color: p.inSlideshow ? COLORS.accent : COLORS.muted,
+          },
+          {
+            type: "text",
+            text: truncate(p.caption || "(ไม่มี Caption)", 60),
+            size: "sm",
+            weight: "bold",
+            color: COLORS.ink,
+            wrap: true,
+          },
+          {
+            type: "text",
+            text: truncate(p.alt || "-", 80),
+            size: "xxs",
+            color: COLORS.muted,
+            wrap: true,
+          },
+        ],
+      },
+      footer: {
+        type: "box",
+        layout: "vertical",
+        spacing: "xs",
+        contents: [
+          {
+            type: "button",
+            style: "primary",
+            color: COLORS.confirm,
+            height: "sm",
+            action: {
+              type: "postback",
+              label: "✏️ แก้ Caption / Alt",
+              data: `action=focus&entity=photo&id=${p.id}`,
+              displayText: `เลือกแก้ไขรูป: ${truncate(p.caption || "Photo", 35)}`,
+            },
+          },
+          {
+            type: "box",
+            layout: "horizontal",
+            spacing: "xs",
+            contents: [
+              {
+                type: "button",
+                style: "secondary",
+                height: "sm",
+                flex: 3,
+                action: {
+                  type: "postback",
+                  label: p.inSlideshow ? "ปิด Slide" : "🎞️ ใส่ Slide",
+                  data: `action=toggle_slideshow&id=${p.id}`,
+                  displayText: `สลับ Slideshow: ${truncate(p.caption || "Photo", 30)}`,
+                },
+              },
+              {
+                type: "button",
+                style: "secondary",
+                height: "sm",
+                flex: 2,
+                action: {
+                  type: "postback",
+                  label: "🗑️ ลบ",
+                  data: `action=ask_delete&entity=photo&id=${p.id}`,
+                  displayText: `ขอลบรูป: ${truncate(p.caption || "Photo", 30)}`,
+                },
+              },
+            ],
+          },
+        ],
+      },
+    };
+
+    if (isPublicHttpsUrl(p.src)) {
+      bubble.hero = {
+        type: "image",
+        url: p.src,
+        size: "full",
+        aspectRatio: "4:3",
+        aspectMode: "cover",
+      };
+    }
+
+    return bubble;
   });
 
   return {
-    type: "text",
-    text: `🗒️ Blocks ล่าสุด (${blocks.length} รายการ)\n\n${lines.join("\n\n")}`,
+    type: "flex",
+    altText: `🖼️ Gallery Photos (${photos.length} รูป) — กดเลือกเพื่อแก้ไขหรือลบ`,
+    contents: {
+      type: "carousel",
+      contents: bubbles,
+    },
+  };
+}
+
+export function buildAboutOverviewMessage(params: {
+  profile: Omit<Profile, "id" | "createdAt" | "updatedAt">;
+  skills: SkillGroup[];
+  experience: Experience[];
+}): LineMessage {
+  const { profile, skills, experience } = params;
+  const bubbles: Record<string, unknown>[] = [];
+
+  // Bubble 1: Profile
+  bubbles.push({
+    type: "bubble",
+    size: "kilo",
+    styles: {
+      header: { backgroundColor: COLORS.bg },
+      body: { backgroundColor: COLORS.surface },
+      footer: { backgroundColor: COLORS.bg },
+    },
+    header: {
+      type: "box",
+      layout: "vertical",
+      spacing: "xs",
+      contents: [
+        {
+          type: "text",
+          text: "ABOUT · PROFILE",
+          size: "xxs",
+          weight: "bold",
+          color: COLORS.accent,
+        },
+        {
+          type: "text",
+          text: truncate(profile.name, 50),
+          size: "md",
+          weight: "bold",
+          color: COLORS.ink,
+        },
+        {
+          type: "text",
+          text: truncate(profile.title, 60),
+          size: "xs",
+          color: COLORS.muted,
+          wrap: true,
+        },
+      ],
+    },
+    body: {
+      type: "box",
+      layout: "vertical",
+      spacing: "sm",
+      contents: [
+        {
+          type: "text",
+          text: truncate(profile.description, 160),
+          size: "xs",
+          color: COLORS.ink,
+          wrap: true,
+        },
+        {
+          type: "text",
+          text: `🎓 ${profile.university}\n📍 ${profile.location}`,
+          size: "xxs",
+          color: COLORS.muted,
+          wrap: true,
+        },
+      ],
+    },
+    footer: {
+      type: "box",
+      layout: "vertical",
+      contents: [
+        {
+          type: "button",
+          style: "primary",
+          color: COLORS.confirm,
+          height: "sm",
+          action: {
+            type: "postback",
+            label: "✏️ แก้ไข Profile",
+            data: "action=focus&entity=profile&id=singleton",
+            displayText: "เลือกแก้ไขข้อมูล Profile",
+          },
+        },
+      ],
+    },
+  });
+
+  // Bubble 2: Skills summary
+  const skillsSummary =
+    skills.length > 0
+      ? skills
+          .slice(0, 6)
+          .map((g) => `• ${g.category}: ${g.items.slice(0, 6).join(", ")}`)
+          .join("\n")
+      : "ยังไม่มีหมวดหมู่ Skills";
+
+  bubbles.push({
+    type: "bubble",
+    size: "kilo",
+    styles: {
+      header: { backgroundColor: COLORS.bg },
+      body: { backgroundColor: COLORS.surface },
+      footer: { backgroundColor: COLORS.bg },
+    },
+    header: {
+      type: "box",
+      layout: "vertical",
+      spacing: "xs",
+      contents: [
+        {
+          type: "text",
+          text: "ABOUT · SKILLS",
+          size: "xxs",
+          weight: "bold",
+          color: COLORS.accent,
+        },
+        {
+          type: "text",
+          text: `${skills.length} หมวดหมู่`,
+          size: "md",
+          weight: "bold",
+          color: COLORS.ink,
+        },
+      ],
+    },
+    body: {
+      type: "box",
+      layout: "vertical",
+      contents: [
+        {
+          type: "text",
+          text: truncate(skillsSummary, 300),
+          size: "xs",
+          color: COLORS.ink,
+          wrap: true,
+        },
+      ],
+    },
+    footer: {
+      type: "box",
+      layout: "vertical",
+      contents: [
+        {
+          type: "button",
+          style: "primary",
+          color: COLORS.confirm,
+          height: "sm",
+          action: {
+            type: "postback",
+            label: "✏️ แก้ไข Skills",
+            data: "action=focus&entity=skill_group&id=all",
+            displayText: "เลือกแก้ไข Skills",
+          },
+        },
+      ],
+    },
+  });
+
+  // Bubbles 3..N: Experiences
+  for (const exp of experience.slice(0, 7)) {
+    bubbles.push({
+      type: "bubble",
+      size: "kilo",
+      styles: {
+        header: { backgroundColor: COLORS.bg },
+        body: { backgroundColor: COLORS.surface },
+        footer: { backgroundColor: COLORS.bg },
+      },
+      header: {
+        type: "box",
+        layout: "vertical",
+        spacing: "xs",
+        contents: [
+          {
+            type: "text",
+            text: `EXPERIENCE · ${exp.year}`,
+            size: "xxs",
+            weight: "bold",
+            color: COLORS.accent,
+          },
+          {
+            type: "text",
+            text: truncate(exp.role, 55),
+            size: "md",
+            weight: "bold",
+            color: COLORS.ink,
+            wrap: true,
+          },
+          {
+            type: "text",
+            text: truncate(exp.company || "-", 55),
+            size: "xs",
+            color: COLORS.muted,
+          },
+        ],
+      },
+      body: {
+        type: "box",
+        layout: "vertical",
+        contents: [
+          {
+            type: "text",
+            text: truncate(exp.desc || "-", 160),
+            size: "xs",
+            color: COLORS.ink,
+            wrap: true,
+          },
+        ],
+      },
+      footer: {
+        type: "box",
+        layout: "horizontal",
+        spacing: "xs",
+        contents: [
+          {
+            type: "button",
+            style: "primary",
+            color: COLORS.confirm,
+            height: "sm",
+            flex: 3,
+            action: {
+              type: "postback",
+              label: "✏️ แก้ไข",
+              data: `action=focus&entity=experience&id=${exp.id}`,
+              displayText: `เลือกแก้ไข Experience: ${truncate(exp.role, 35)}`,
+            },
+          },
+          {
+            type: "button",
+            style: "secondary",
+            height: "sm",
+            flex: 2,
+            action: {
+              type: "postback",
+              label: "🗑️ ลบ",
+              data: `action=ask_delete&entity=experience&id=${exp.id}`,
+              displayText: `ขอลบ Experience: ${truncate(exp.role, 30)}`,
+            },
+          },
+        ],
+      },
+    });
+  }
+
+  return {
+    type: "flex",
+    altText: "👤 ข้อมูล About (Profile, Skills, Experience) — กดเลือกเพื่อแก้ไข",
+    contents: {
+      type: "carousel",
+      contents: bubbles,
+    },
   };
 }
 
@@ -343,27 +1101,29 @@ export function buildHelpMessage(): LineMessage {
   return {
     type: "text",
     text: [
-      "🤖 Promptfolio LINE Admin",
+      "🤖 Promptfolio LINE Admin (Full CMS v2)",
       "",
-      "สั่งงานเป็นภาษาคนได้เลย (ทุกรายการจะมีปุ่มให้ตรวจและยืนยันก่อนขึ้นเว็บจริง):",
+      "สั่งเพิ่ม แก้ไขจากของเดิม หรือลบข้อมูลได้ทุกส่วนของเว็บ พร้อมการ์ดเปรียบเทียบ เดิม → ใหม่ ก่อนยืนยันครับ:",
       "",
-      "1) เขียน Note / Block ใหม่",
-      '   เช่น "จดโน้ต วันนี้ทำ LINE webhook เชื่อม Gemini เสร็จแล้ว ใช้ Flex card ยืนยันก่อนเผยแพร่"',
+      "📂 1) ดูรายการแบบการ์ด (กดปุ่ม แก้ไข/ลบ ได้เลย)",
+      '   • "ดูโปรเจกต์ทั้งหมด"',
+      '   • "ดูโน้ตล่าสุด"',
+      '   • "ดูรูปในแกลเลอรี"',
+      '   • "ดูข้อมูลหน้า About" (Profile, Skills, Experience)',
       "",
-      "2) เพิ่มโปรเจกต์ใหม่",
-      '   เช่น "เพิ่มโปรเจกต์ AI Expense Tracker ใช้ Next.js, Supabase สถานะ planning"',
+      "✏️ 2) แก้ไขจากข้อมูลเดิม (AI ดึงของเดิมมาปรับให้)",
+      '   • "แก้โปรเจกต์ Promptfolio เพิ่มแท็ก Redis แล้วเกลาคำอธิบายให้กระชับขึ้น"',
+      '   • "แก้โน้ตล่าสุด เติมต่อท้ายว่าอัปเกรดเป็น Tool Calling แล้ว"',
+      '   • "แก้ bio หน้า About เพิ่มว่าเชี่ยวชาญ AI Agent"',
+      '   • "เพิ่ม Docker กับ K8s ในหมวด DevOps"',
+      '   • "แก้แคปชันรูปล่าสุดเป็น Tokyo · Shinjuku แล้วเปิด Slideshow"',
       "",
-      "3) อัปเดตโปรเจกต์ที่มีอยู่",
-      '   เช่น "เปลี่ยนสถานะ Line Admin Bot เป็น in-progress แล้วใส่ลิงก์ https://..."',
+      "➕ 3) เพิ่มข้อมูลใหม่ / อัปโหลดรูป",
+      '   • "จดโน้ต ..." / "เพิ่มโปรเจกต์ ..." / "เพิ่มประสบการณ์ ..."',
+      "   • ส่งรูปเข้าแชตได้เลย",
       "",
-      "4) ส่งรูปภาพเข้า Gallery",
-      "   ส่งรูปมาในแชตได้เลย AI จะช่วยตั้ง Caption & Alt ให้ แล้วพิมพ์แก้แคปชันก่อนกดยืนยันได้",
-      "",
-      "5) ดูรายการข้อมูล",
-      '   พิมพ์ "ดูโปรเจกต์ทั้งหมด" หรือ "ดูโน้ตล่าสุด"',
-      "",
-      "6) แก้ Draft ล่าสุดก่อนกดยืนยัน",
-      '   พิมพ์เช่น "เปลี่ยนหัวข้อเป็น ..." หรือ "เปลี่ยนแคปชันเป็น Shibuya, Japan"',
+      "🗑️ 4) ลบข้อมูล (มีการ์ดยืนยันก่อนลบจริง)",
+      '   • "ลบโปรเจกต์ ..." / "ลบโน้ต ..." / "ลบรูปล่าสุด"',
     ].join("\n"),
   };
 }

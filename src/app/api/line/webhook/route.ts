@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { PROFILE_DEFAULTS } from "@/lib/profile-defaults";
 import {
   downloadLineContent,
   getAllowedAdminUserIds,
@@ -9,7 +10,7 @@ import {
 } from "@/lib/line/client";
 import {
   analyzePhotoWithGemini,
-  parseLineCommandWithGemini,
+  runLineAdminAgent,
 } from "@/lib/line/ai";
 import {
   cancelPendingAction,
@@ -17,23 +18,28 @@ import {
   executePendingAction,
   extractExifHint,
   getActivePendingAction,
-  updatePendingActionPayload,
+  quickTogglePhotoSlideshow,
+  quickToggleProjectFeatured,
+  setEditFocus,
   uploadLinePhotoToSupabase,
 } from "@/lib/line/executor";
 import {
-  buildBlocksListMessage,
+  buildAboutOverviewMessage,
+  buildBlocksCarouselMessage,
   buildHelpMessage,
   buildPendingFlexMessage,
-  buildProjectsListMessage,
+  buildPhotosCarouselMessage,
+  buildProjectsCarouselMessage,
 } from "@/lib/line/flex";
 import type {
-  BlockDraftPayload,
-  LineActionType,
+  BlockDeletePayload,
+  ExperienceDeletePayload,
+  FocusEntityType,
   LineWebhookBody,
   LineWebhookEvent,
+  PhotoDeletePayload,
   PhotoDraftPayload,
-  ProjectDraftPayload,
-  ProjectUpdatePayload,
+  ProjectDeletePayload,
 } from "@/lib/line/types";
 
 export const runtime = "nodejs";
@@ -43,6 +49,7 @@ export async function GET() {
   return Response.json({
     ok: true,
     service: "promptfolio-line-webhook",
+    version: "2.0-full-cms-tools",
     configured: {
       lineChannelSecret: Boolean(process.env.LINE_CHANNEL_SECRET?.trim()),
       lineChannelAccessToken: Boolean(
@@ -65,7 +72,7 @@ async function handleTextMessage(event: LineWebhookEvent) {
 
   if (!replyToken || !userId || !rawText) return;
 
-  // Onboarding helper: allow checking your own LINE userId even before LINE_ADMIN_USER_ID is set
+  // Onboarding helper: allow checking LINE userId even before LINE_ADMIN_USER_ID is set
   const lower = rawText.toLowerCase();
   if (lower === "/id" || lower === "whoami" || lower === "myid") {
     const allowed = getAllowedAdminUserIds();
@@ -98,185 +105,88 @@ async function handleTextMessage(event: LineWebhookEvent) {
     return;
   }
 
-  // Fast shortcuts without calling Gemini
+  // Fast instant shortcuts (zero LLM latency)
   if (lower === "/help" || lower === "help" || lower === "คำสั่ง") {
     await replyLineMessage(replyToken, [buildHelpMessage()]);
     return;
   }
 
-  await showLineLoading(userId, 20);
+  if (
+    lower === "/projects" ||
+    lower === "ดูโปรเจกต์" ||
+    lower === "ดูโปรเจกต์ทั้งหมด" ||
+    lower === "ดูโปรเจค" ||
+    lower === "ดูโปรเจคทั้งหมด"
+  ) {
+    const fullProjects = await db.project.findMany({
+      orderBy: { createdAt: "desc" },
+    });
+    await replyLineMessage(replyToken, [
+      buildProjectsCarouselMessage(fullProjects),
+    ]);
+    return;
+  }
+
+  if (
+    lower === "/blocks" ||
+    lower === "ดูโน้ต" ||
+    lower === "ดูโน้ตล่าสุด" ||
+    lower === "ดู blocks"
+  ) {
+    const fullBlocks = await db.block.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    });
+    await replyLineMessage(replyToken, [buildBlocksCarouselMessage(fullBlocks)]);
+    return;
+  }
+
+  if (
+    lower === "/photos" ||
+    lower === "ดูรูป" ||
+    lower === "ดูรูปทั้งหมด" ||
+    lower === "ดูรูปในแกลเลอรี" ||
+    lower === "ดูแกลเลอรี"
+  ) {
+    const fullPhotos = await db.photo.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    });
+    await replyLineMessage(replyToken, [buildPhotosCarouselMessage(fullPhotos)]);
+    return;
+  }
+
+  if (
+    lower === "/about" ||
+    lower === "ดูโปรไฟล์" ||
+    lower === "ดูหน้า about" ||
+    lower === "ดูข้อมูลหน้า about"
+  ) {
+    const [profile, skills, experience] = await Promise.all([
+      db.profile.findUnique({ where: { id: "singleton" } }),
+      db.skillGroup.findMany({ orderBy: { createdAt: "asc" } }),
+      db.experience.findMany({ orderBy: { order: "asc" } }),
+    ]);
+    await replyLineMessage(replyToken, [
+      buildAboutOverviewMessage({
+        profile: profile ?? PROFILE_DEFAULTS,
+        skills,
+        experience,
+      }),
+    ]);
+    return;
+  }
+
+  await showLineLoading(userId, 25);
 
   try {
-    const [projects, recentBlocks, activePending] = await Promise.all([
-      db.project.findMany({
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          title: true,
-          status: true,
-          tags: true,
-          featured: true,
-        },
-      }),
-      db.block.findMany({
-        orderBy: { createdAt: "desc" },
-        take: 10,
-        select: { id: true, tag: true, title: true, date: true },
-      }),
-      getActivePendingAction(userId),
-    ]);
-
-    const parsed = await parseLineCommandWithGemini({
+    const activePending = await getActivePendingAction(userId);
+    const messages = await runLineAdminAgent({
+      userId,
       userText: rawText,
-      projects,
-      recentBlocks,
       activePending,
     });
-
-    if (parsed.intent === "help") {
-      await replyLineMessage(replyToken, [buildHelpMessage()]);
-      return;
-    }
-
-    if (parsed.intent === "list_projects") {
-      const fullProjects = await db.project.findMany({
-        orderBy: { createdAt: "desc" },
-      });
-      await replyLineMessage(replyToken, [
-        buildProjectsListMessage(fullProjects),
-      ]);
-      return;
-    }
-
-    if (parsed.intent === "list_blocks") {
-      const fullBlocks = await db.block.findMany({
-        orderBy: { createdAt: "desc" },
-        take: 10,
-      });
-      await replyLineMessage(replyToken, [buildBlocksListMessage(fullBlocks)]);
-      return;
-    }
-
-    if (parsed.intent === "create_block" && parsed.blockDraft) {
-      const payload: BlockDraftPayload = parsed.blockDraft;
-      const pending = await createPendingAction({
-        lineUserId: userId,
-        actionType: "create_block",
-        summary: `Block: ${payload.title}`,
-        payload,
-      });
-      await replyLineMessage(replyToken, [
-        buildPendingFlexMessage(pending.id, "create_block", payload),
-      ]);
-      return;
-    }
-
-    if (parsed.intent === "create_project" && parsed.projectDraft) {
-      const payload: ProjectDraftPayload = parsed.projectDraft;
-      const pending = await createPendingAction({
-        lineUserId: userId,
-        actionType: "create_project",
-        summary: `Project: ${payload.title}`,
-        payload,
-      });
-      await replyLineMessage(replyToken, [
-        buildPendingFlexMessage(pending.id, "create_project", payload),
-      ]);
-      return;
-    }
-
-    if (parsed.intent === "update_project" && parsed.projectUpdate) {
-      const payload: ProjectUpdatePayload = parsed.projectUpdate;
-      const pending = await createPendingAction({
-        lineUserId: userId,
-        actionType: "update_project",
-        summary: `Update Project: ${payload.projectTitle}`,
-        payload,
-      });
-      await replyLineMessage(replyToken, [
-        buildPendingFlexMessage(pending.id, "update_project", payload),
-      ]);
-      return;
-    }
-
-    if (parsed.intent === "edit_pending_draft" && activePending) {
-      const actionType = activePending.actionType as LineActionType;
-
-      if (actionType === "create_block" && parsed.blockDraft) {
-        const updated = await updatePendingActionPayload({
-          id: activePending.id,
-          summary: `Block: ${parsed.blockDraft.title}`,
-          payload: parsed.blockDraft,
-        });
-        await replyLineMessage(replyToken, [
-          buildPendingFlexMessage(updated.id, "create_block", parsed.blockDraft),
-        ]);
-        return;
-      }
-
-      if (actionType === "create_project" && parsed.projectDraft) {
-        const updated = await updatePendingActionPayload({
-          id: activePending.id,
-          summary: `Project: ${parsed.projectDraft.title}`,
-          payload: parsed.projectDraft,
-        });
-        await replyLineMessage(replyToken, [
-          buildPendingFlexMessage(
-            updated.id,
-            "create_project",
-            parsed.projectDraft
-          ),
-        ]);
-        return;
-      }
-
-      if (actionType === "update_project" && parsed.projectUpdate) {
-        const updated = await updatePendingActionPayload({
-          id: activePending.id,
-          summary: `Update Project: ${parsed.projectUpdate.projectTitle}`,
-          payload: parsed.projectUpdate,
-        });
-        await replyLineMessage(replyToken, [
-          buildPendingFlexMessage(
-            updated.id,
-            "update_project",
-            parsed.projectUpdate
-          ),
-        ]);
-        return;
-      }
-
-      if (actionType === "create_photo" && parsed.photoDraftUpdate) {
-        const current = activePending.payload as unknown as PhotoDraftPayload;
-        const merged: PhotoDraftPayload = {
-          ...current,
-          caption: parsed.photoDraftUpdate.caption ?? current.caption,
-          alt: parsed.photoDraftUpdate.alt ?? current.alt,
-          inSlideshow:
-            typeof parsed.photoDraftUpdate.inSlideshow === "boolean"
-              ? parsed.photoDraftUpdate.inSlideshow
-              : current.inSlideshow,
-        };
-        const updated = await updatePendingActionPayload({
-          id: activePending.id,
-          summary: `Photo: ${merged.caption}`,
-          payload: merged,
-        });
-        await replyLineMessage(replyToken, [
-          buildPendingFlexMessage(updated.id, "create_photo", merged),
-        ]);
-        return;
-      }
-    }
-
-    await replyLineMessage(replyToken, [
-      {
-        type: "text",
-        text:
-          parsed.replyText ||
-          "รับทราบครับ พิมพ์ /help เพื่อดูตัวอย่างคำสั่งที่ใช้ได้เลย",
-      },
-    ]);
+    await replyLineMessage(replyToken, messages);
   } catch (err) {
     console.error("[line/webhook] handleTextMessage failed:", err);
     const detail =
@@ -353,6 +263,310 @@ async function handleImageMessage(event: LineWebhookEvent) {
   }
 }
 
+async function handleFocusPostback(params: {
+  replyToken: string;
+  userId: string;
+  entity: FocusEntityType;
+  entityId: string;
+}) {
+  const { replyToken, userId, entity, entityId } = params;
+
+  if (entity === "project") {
+    const p = await db.project.findUnique({ where: { id: entityId } });
+    if (!p) {
+      await replyLineMessage(replyToken, [
+        { type: "text", text: "ไม่พบโปรเจกต์นี้ในฐานข้อมูลแล้วครับ" },
+      ]);
+      return;
+    }
+    await setEditFocus({
+      lineUserId: userId,
+      entity: "project",
+      entityId: p.id,
+      label: p.title,
+    });
+    await replyLineMessage(replyToken, [
+      {
+        type: "text",
+        text: [
+          `✏️ กำลังแก้ไขโปรเจกต์: ${p.title}`,
+          "",
+          `• Status: ${p.status} ${p.featured ? "⭐ Featured" : ""}`,
+          `• Tags: ${p.tags.join(", ") || "-"}`,
+          `• คำอธิบาย: ${p.description}`,
+          p.liveUrl ? `• Live: ${p.liveUrl}` : null,
+          p.githubUrl ? `• GitHub: ${p.githubUrl}` : null,
+          "",
+          'พิมพ์สิ่งที่อยากปรับแก้ได้เลยครับ เช่น "เปลี่ยนสถานะเป็น completed", "เพิ่มแท็ก Redis", หรือ "เกลาคำอธิบายให้กระชับขึ้น"',
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      },
+    ]);
+    return;
+  }
+
+  if (entity === "block") {
+    const b = await db.block.findUnique({ where: { id: entityId } });
+    if (!b) {
+      await replyLineMessage(replyToken, [
+        { type: "text", text: "ไม่พบ Block นี้ในฐานข้อมูลแล้วครับ" },
+      ]);
+      return;
+    }
+    await setEditFocus({
+      lineUserId: userId,
+      entity: "block",
+      entityId: b.id,
+      label: b.title,
+    });
+    await replyLineMessage(replyToken, [
+      {
+        type: "text",
+        text: [
+          `✏️ กำลังแก้ไข Block: [${b.tag}] ${b.title} (${b.date})`,
+          "",
+          `เนื้อหาปัจจุบัน:\n${b.body}`,
+          "",
+          'พิมพ์สิ่งที่อยากปรับแก้ได้เลยครับ เช่น "เติมต่อท้ายว่า...", "เปลี่ยน tag เป็น Tutorial", หรือ "เกลาเนื้อหาให้อ่านง่ายขึ้น"',
+        ].join("\n"),
+      },
+    ]);
+    return;
+  }
+
+  if (entity === "photo") {
+    const ph = await db.photo.findUnique({ where: { id: entityId } });
+    if (!ph) {
+      await replyLineMessage(replyToken, [
+        { type: "text", text: "ไม่พบรูปภาพนี้ในฐานข้อมูลแล้วครับ" },
+      ]);
+      return;
+    }
+    await setEditFocus({
+      lineUserId: userId,
+      entity: "photo",
+      entityId: ph.id,
+      label: ph.caption || "Photo",
+    });
+    await replyLineMessage(replyToken, [
+      {
+        type: "text",
+        text: [
+          `✏️ กำลังแก้ไขรูปภาพ: ${ph.caption || "(ไม่มี Caption)"}`,
+          `• Alt Text: ${ph.alt || "-"}`,
+          `• Slideshow: ${ph.inSlideshow ? "เปิดอยู่" : "ปิดอยู่"}`,
+          "",
+          'พิมพ์สิ่งที่อยากแก้ได้เลยครับ เช่น "เปลี่ยนแคปชันเป็น Shibuya · Japan" หรือ "เปิด Slideshow"',
+        ].join("\n"),
+      },
+    ]);
+    return;
+  }
+
+  if (entity === "profile") {
+    const prof =
+      (await db.profile.findUnique({ where: { id: "singleton" } })) ??
+      PROFILE_DEFAULTS;
+    await setEditFocus({
+      lineUserId: userId,
+      entity: "profile",
+      entityId: "singleton",
+      label: prof.name,
+    });
+    await replyLineMessage(replyToken, [
+      {
+        type: "text",
+        text: [
+          `✏️ กำลังแก้ไขข้อมูล Profile หน้า About`,
+          "",
+          `• Name: ${prof.name}`,
+          `• Title: ${prof.title}`,
+          `• Bio: ${prof.description}`,
+          `• University: ${prof.university}`,
+          `• Degree: ${prof.degree}`,
+          `• Location: ${prof.location}`,
+          "",
+          'พิมพ์สิ่งที่อยากปรับได้เลยครับ เช่น "แก้ Bio เพิ่มว่าเชี่ยวชาญ AI Agent" หรือ "เปลี่ยน Location เป็น Bangkok, Thailand"',
+        ].join("\n"),
+      },
+    ]);
+    return;
+  }
+
+  if (entity === "skill_group") {
+    const groups = await db.skillGroup.findMany({
+      orderBy: { createdAt: "asc" },
+    });
+    await setEditFocus({
+      lineUserId: userId,
+      entity: "skill_group",
+      entityId: "all",
+      label: "Skills",
+    });
+    const listStr =
+      groups.length > 0
+        ? groups.map((g) => `• ${g.category}: ${g.items.join(", ")}`).join("\n")
+        : "(ยังไม่มีหมวดหมู่)";
+    await replyLineMessage(replyToken, [
+      {
+        type: "text",
+        text: [
+          "✏️ กำลังแก้ไข Skills หน้า About",
+          "",
+          listStr,
+          "",
+          'พิมพ์สั่งได้เลยครับ เช่น "เพิ่ม Docker ในหมวด DevOps", "ลบ PHP ออกจากหมวด Backend", หรือ "สร้างหมวด AI ใส่ Gemini, AI SDK"',
+        ].join("\n"),
+      },
+    ]);
+    return;
+  }
+
+  if (entity === "experience") {
+    const exp = await db.experience.findUnique({ where: { id: entityId } });
+    if (!exp) {
+      await replyLineMessage(replyToken, [
+        { type: "text", text: "ไม่พบข้อมูล Experience นี้แล้วครับ" },
+      ]);
+      return;
+    }
+    await setEditFocus({
+      lineUserId: userId,
+      entity: "experience",
+      entityId: exp.id,
+      label: `${exp.role} (${exp.year})`,
+    });
+    await replyLineMessage(replyToken, [
+      {
+        type: "text",
+        text: [
+          `✏️ กำลังแก้ไข Experience: ${exp.role} (${exp.year})`,
+          `• บริษัท / สถาบัน: ${exp.company || "-"}`,
+          `• คำอธิบาย: ${exp.desc || "-"}`,
+          "",
+          'พิมพ์สิ่งที่อยากปรับแก้ได้เลยครับ เช่น "แก้ปีเป็น 2025 - Present" หรือ "แก้คำอธิบายเป็น..."',
+        ].join("\n"),
+      },
+    ]);
+  }
+}
+
+async function handleAskDeletePostback(params: {
+  replyToken: string;
+  userId: string;
+  entity: string;
+  entityId: string;
+}) {
+  const { replyToken, userId, entity, entityId } = params;
+
+  if (entity === "project") {
+    const p = await db.project.findUnique({ where: { id: entityId } });
+    if (!p) {
+      await replyLineMessage(replyToken, [
+        { type: "text", text: "ไม่พบโปรเจกต์นี้แล้วครับ" },
+      ]);
+      return;
+    }
+    const payload: ProjectDeletePayload = {
+      projectId: p.id,
+      title: p.title,
+      status: p.status,
+      tags: p.tags,
+      descriptionPreview: p.description.slice(0, 180),
+    };
+    const pending = await createPendingAction({
+      lineUserId: userId,
+      actionType: "delete_project",
+      summary: `Delete Project: ${p.title}`,
+      payload,
+    });
+    await replyLineMessage(replyToken, [
+      buildPendingFlexMessage(pending.id, "delete_project", payload),
+    ]);
+    return;
+  }
+
+  if (entity === "block") {
+    const b = await db.block.findUnique({ where: { id: entityId } });
+    if (!b) {
+      await replyLineMessage(replyToken, [
+        { type: "text", text: "ไม่พบ Block นี้แล้วครับ" },
+      ]);
+      return;
+    }
+    const payload: BlockDeletePayload = {
+      blockId: b.id,
+      title: b.title,
+      tag: b.tag,
+      date: b.date,
+      bodyPreview: b.body.slice(0, 180),
+    };
+    const pending = await createPendingAction({
+      lineUserId: userId,
+      actionType: "delete_block",
+      summary: `Delete Block: ${b.title}`,
+      payload,
+    });
+    await replyLineMessage(replyToken, [
+      buildPendingFlexMessage(pending.id, "delete_block", payload),
+    ]);
+    return;
+  }
+
+  if (entity === "photo") {
+    const ph = await db.photo.findUnique({ where: { id: entityId } });
+    if (!ph) {
+      await replyLineMessage(replyToken, [
+        { type: "text", text: "ไม่พบรูปภาพนี้แล้วครับ" },
+      ]);
+      return;
+    }
+    const payload: PhotoDeletePayload = {
+      photoId: ph.id,
+      src: ph.src,
+      caption: ph.caption,
+      alt: ph.alt,
+      inSlideshow: ph.inSlideshow,
+    };
+    const pending = await createPendingAction({
+      lineUserId: userId,
+      actionType: "delete_photo",
+      summary: `Delete Photo: ${ph.caption || "Photo"}`,
+      payload,
+    });
+    await replyLineMessage(replyToken, [
+      buildPendingFlexMessage(pending.id, "delete_photo", payload),
+    ]);
+    return;
+  }
+
+  if (entity === "experience") {
+    const exp = await db.experience.findUnique({ where: { id: entityId } });
+    if (!exp) {
+      await replyLineMessage(replyToken, [
+        { type: "text", text: "ไม่พบ Experience นี้แล้วครับ" },
+      ]);
+      return;
+    }
+    const payload: ExperienceDeletePayload = {
+      experienceId: exp.id,
+      year: exp.year,
+      role: exp.role,
+      company: exp.company,
+    };
+    const pending = await createPendingAction({
+      lineUserId: userId,
+      actionType: "delete_experience",
+      summary: `Delete Experience: ${exp.role}`,
+      payload,
+    });
+    await replyLineMessage(replyToken, [
+      buildPendingFlexMessage(pending.id, "delete_experience", payload),
+    ]);
+  }
+}
+
 async function handlePostback(event: LineWebhookEvent) {
   const replyToken = event.replyToken;
   const userId = event.source?.userId;
@@ -369,26 +583,74 @@ async function handlePostback(event: LineWebhookEvent) {
 
   const params = new URLSearchParams(rawData);
   const action = params.get("action");
-  const pendingId = params.get("id");
+  const id = params.get("id");
+  const entity = params.get("entity");
 
-  if (!action || !pendingId) return;
+  if (!action || !id) return;
 
-  if (action === "confirm" || action === "confirm_slideshow") {
-    const result = await executePendingAction({
-      pendingId,
-      lineUserId: userId,
-      forceSlideshow: action === "confirm_slideshow" ? true : undefined,
-    });
-    await replyLineMessage(replyToken, [{ type: "text", text: result.message }]);
-    return;
-  }
+  try {
+    if (action === "confirm" || action === "confirm_slideshow") {
+      const result = await executePendingAction({
+        pendingId: id,
+        lineUserId: userId,
+        forceSlideshow: action === "confirm_slideshow" ? true : undefined,
+      });
+      await replyLineMessage(replyToken, [
+        { type: "text", text: result.message },
+      ]);
+      return;
+    }
 
-  if (action === "cancel") {
-    const result = await cancelPendingAction({
-      pendingId,
-      lineUserId: userId,
-    });
-    await replyLineMessage(replyToken, [{ type: "text", text: result.message }]);
+    if (action === "cancel") {
+      const result = await cancelPendingAction({
+        pendingId: id,
+        lineUserId: userId,
+      });
+      await replyLineMessage(replyToken, [
+        { type: "text", text: result.message },
+      ]);
+      return;
+    }
+
+    if (action === "focus" && entity) {
+      await handleFocusPostback({
+        replyToken,
+        userId,
+        entity: entity as FocusEntityType,
+        entityId: id,
+      });
+      return;
+    }
+
+    if (action === "ask_delete" && entity) {
+      await handleAskDeletePostback({
+        replyToken,
+        userId,
+        entity,
+        entityId: id,
+      });
+      return;
+    }
+
+    if (action === "toggle_featured") {
+      const result = await quickToggleProjectFeatured(id);
+      await replyLineMessage(replyToken, [
+        { type: "text", text: result.message },
+      ]);
+      return;
+    }
+
+    if (action === "toggle_slideshow") {
+      const result = await quickTogglePhotoSlideshow(id);
+      await replyLineMessage(replyToken, [
+        { type: "text", text: result.message },
+      ]);
+    }
+  } catch (err) {
+    console.error("[line/webhook] handlePostback failed:", err);
+    await replyLineMessage(replyToken, [
+      { type: "text", text: "⚠️ เกิดข้อผิดพลาดระหว่างดำเนินการครับ ลองอีกครั้งได้เลย" },
+    ]).catch(() => {});
   }
 }
 
@@ -409,7 +671,6 @@ export async function POST(request: Request) {
 
   const events = body.events ?? [];
   if (events.length === 0) {
-    // LINE Webhook "Verify" button sends { events: [] }
     return Response.json({ ok: true });
   }
 
@@ -418,8 +679,6 @@ export async function POST(request: Request) {
     events.map((e) => `${e.type}:${e.message?.type ?? "-"}`).join(", ")
   );
 
-  // Process all events synchronously before returning 200 OK so Vercel serverless
-  // never terminates before LINE Reply API / revalidateTag completes.
   const results = await Promise.allSettled(
     events.map(async (event) => {
       if (event.type === "postback") {
