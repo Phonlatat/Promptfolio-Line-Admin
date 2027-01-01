@@ -193,12 +193,18 @@ async function handleTextMessage(event: LineWebhookEvent) {
     await replyLineMessage(replyToken, messages);
   } catch (err) {
     console.error("[line/webhook] handleTextMessage failed:", err);
-    const detail =
-      err instanceof Error ? err.message.slice(0, 220) : "Unknown error";
+    const rawDetail =
+      err instanceof Error ? err.message : "Unknown error";
+    const isQuota =
+      rawDetail.toLowerCase().includes("quota") ||
+      rawDetail.toLowerCase().includes("429") ||
+      rawDetail.toLowerCase().includes("resource_exhausted");
     await replyLineMessage(replyToken, [
       {
         type: "text",
-        text: `⚠️ เกิดข้อผิดพลาดในการประมวลผลคำสั่งครับ\n\nรายละเอียด: ${detail}`,
+        text: isQuota
+          ? "⚠️ โควตา Gemini API (Google AI Studio) เต็มชั่วคราวทุกโมเดลสำรองครับ\n\n• ตรวจสอบโควตา/Billing ได้ที่ https://aistudio.google.com/apikey\n• ระหว่างนี้คำสั่ง /projects /blocks /photos /about และปุ่มกดบนการ์ดยังใช้งานได้ปกติครับ"
+          : `⚠️ เกิดข้อผิดพลาดในการประมวลผลคำสั่งครับ\n\nรายละเอียด: ${rawDetail.slice(0, 220)}`,
       },
     ]).catch(() => {});
   }

@@ -1,8 +1,8 @@
 import { generateText, Output } from "ai";
-import { createGoogle } from "@ai-sdk/google";
 import { z } from "zod";
 import type { LinePendingAction } from "@prisma/client";
 import { db } from "@/lib/db";
+import { withGeminiFallback } from "@/lib/gemini";
 import { PROFILE_DEFAULTS } from "@/lib/profile-defaults";
 import { fetchGithubRepoContext, type GithubRepoContext } from "./github";
 import {
@@ -37,20 +37,6 @@ import type {
   ProjectUpdatePayload,
   SkillUpdatePayload,
 } from "./types";
-
-const DEFAULT_MODEL = "gemini-3.5-flash-lite";
-
-function cleanEnv(value: string | undefined): string {
-  if (!value) return "";
-  return value.trim().replace(/^["']|["']$/g, "").trim();
-}
-
-function getGeminiModel() {
-  const apiKey = cleanEnv(process.env.GOOGLE_GENERATIVE_AI_API_KEY);
-  const modelId = cleanEnv(process.env.GEMINI_MODEL) || DEFAULT_MODEL;
-  const provider = createGoogle({ apiKey });
-  return provider(modelId);
-}
 
 function getBangkokDateInfo() {
   const now = new Date();
@@ -341,12 +327,16 @@ ${activeContext}${githubContext}
 4. Set unused sub-objects to null. Always fill targetId with the exact id from the database list above for update_* and delete_*.
 5. Never invent URLs or facts not in the prompt or GitHub data. If ambiguous, set action="chat" and ask briefly in Thai.`;
 
-  const { output: decision } = await generateText({
-    model: getGeminiModel(),
-    output: Output.object({ schema: LineAgentDecisionSchema }),
-    system,
-    prompt: userText,
-  });
+  const { result: genResult } = await withGeminiFallback((model) =>
+    generateText({
+      model,
+      output: Output.object({ schema: LineAgentDecisionSchema }),
+      system,
+      prompt: userText,
+      maxRetries: 0,
+    })
+  );
+  const decision = genResult.output;
 
   /* ── Route Structured Decision → Flex Carousels or Pending Draft Cards ── */
 
@@ -948,32 +938,35 @@ export async function analyzePhotoWithGemini(params: {
   exifHint?: string;
 }): Promise<{ caption: string; alt: string }> {
   try {
-    const { output } = await generateText({
-      model: getGeminiModel(),
-      output: Output.object({ schema: PhotoMetaSchema }),
-      messages: [
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text: [
-                "Generate a tasteful minimal portfolio photo caption and descriptive alt text for this image.",
-                params.exifHint ? `EXIF metadata hint: ${params.exifHint}` : "",
-              ]
-                .filter(Boolean)
-                .join("\n"),
-            },
-            {
-              type: "image",
-              image: params.buffer,
-              mediaType: params.contentType,
-            },
-          ],
-        },
-      ],
-    });
-    return output;
+    const { result: genResult } = await withGeminiFallback((model) =>
+      generateText({
+        model,
+        output: Output.object({ schema: PhotoMetaSchema }),
+        maxRetries: 0,
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: [
+                  "Generate a tasteful minimal portfolio photo caption and descriptive alt text for this image.",
+                  params.exifHint ? `EXIF metadata hint: ${params.exifHint}` : "",
+                ]
+                  .filter(Boolean)
+                  .join("\n"),
+              },
+              {
+                type: "image",
+                image: params.buffer,
+                mediaType: params.contentType,
+              },
+            ],
+          },
+        ],
+      })
+    );
+    return genResult.output;
   } catch (err) {
     console.warn("[line/ai] analyzePhotoWithGemini failed, using fallback:", err);
     return {

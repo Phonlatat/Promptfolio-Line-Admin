@@ -1,6 +1,10 @@
 import { generateText, Output } from "ai";
-import { createGoogle } from "@ai-sdk/google";
 import { z } from "zod";
+import {
+  getGeminiApiKey,
+  isQuotaError,
+  withGeminiFallback,
+} from "@/lib/gemini";
 import {
   getCachedAboutBundle,
   getCachedBlocks,
@@ -11,8 +15,6 @@ import { buildClientInquiryFlexMessage } from "@/lib/line/flex";
 
 export const runtime = "nodejs";
 export const maxDuration = 25;
-
-const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
 // Rate limiter 1: Chat messages (20 requests / 5 minutes per IP)
 const CHAT_WINDOW_MS = 5 * 60 * 1000;
@@ -39,11 +41,6 @@ function checkBucket(
   timestamps.push(now);
   buckets.set(ip, timestamps);
   return false;
-}
-
-function cleanEnv(value: string | undefined): string {
-  if (!value) return "";
-  return value.trim().replace(/^["']|["']$/g, "").trim();
 }
 
 const RequestSchema = z.object({
@@ -95,7 +92,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const apiKey = cleanEnv(process.env.GOOGLE_GENERATIVE_AI_API_KEY);
+    const apiKey = getGeminiApiKey();
     if (!apiKey) {
       return Response.json(
         {
@@ -145,13 +142,12 @@ export async function POST(request: Request) {
       .map((b) => `- [${b.tag}] ${b.title} (${b.date}): ${b.body.slice(0, 140)}`)
       .join("\n");
 
-    const provider = createGoogle({ apiKey });
-    const modelId = cleanEnv(process.env.GEMINI_MODEL) || DEFAULT_MODEL;
-
-    const { output } = await generateText({
-      model: provider(modelId),
-      output: Output.object({ schema: AssistantOutputSchema }),
-      system: `You are the friendly, concise public AI Portfolio Assistant for "${about.profile.name}" on Promptfolio.
+    const { result: genResult } = await withGeminiFallback((model) =>
+      generateText({
+        model,
+        output: Output.object({ schema: AssistantOutputSchema }),
+        maxRetries: 0,
+        system: `You are the friendly, concise public AI Portfolio Assistant for "${about.profile.name}" on Promptfolio.
 
 === SECURITY BOUNDARY (STRICTLY ENFORCED) ===
 - You are 100% READ-ONLY. You CANNOT create, edit, update, or delete any database records, projects, notes, profile data, skills, photos, or admin settings.
@@ -183,11 +179,13 @@ ${blocksText || "(none)"}
 3. LEAD CAPTURE: If the visitor wants to hire ${about.profile.name}, request a quote, or discuss a project:
    - Ask for (1) their name, (2) contact channel (LINE ID, Email, or phone), and (3) short project summary if any are missing (set leadInquiry=null until all 3 are provided).
    - Once ALL 3 are clearly provided by the visitor, populate leadInquiry AND confirm warmly in reply that their brief has been forwarded to ${about.profile.name}'s LINE!`,
-      messages: messages.map((m) => ({
-        role: m.role,
-        content: m.content,
-      })),
-    });
+        messages: messages.map((m) => ({
+          role: m.role,
+          content: m.content,
+        })),
+      })
+    );
+    const output = genResult.output;
 
     let inquirySent = false;
     const lead = output.leadInquiry;
@@ -227,6 +225,15 @@ ${blocksText || "(none)"}
     });
   } catch (err) {
     console.error("[api/assistant] error:", err);
+    if (isQuotaError(err)) {
+      return Response.json(
+        {
+          error:
+            "โควตา Gemini API เต็มชั่วคราวครับ สามารถติดต่อเจ้าของเว็บโดยตรงทาง LINE: h2ozn หรือหน้า /about ได้เลยครับ",
+        },
+        { status: 429 }
+      );
+    }
     return Response.json(
       {
         error: "ขออภัย ระบบ AI ขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้งครับ",
