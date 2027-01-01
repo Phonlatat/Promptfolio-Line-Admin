@@ -25,7 +25,7 @@ export default function LoginForm() {
         router.push("/admin");
         router.refresh();
       } else {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         setError(data.error ?? "เกิดข้อผิดพลาด กรุณาลองใหม่");
       }
     });

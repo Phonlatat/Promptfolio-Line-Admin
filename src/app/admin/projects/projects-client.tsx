@@ -1,33 +1,74 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { statusConfig, type Project, type ProjectStatus } from "@/lib/projects";
-import { inputCls, selectCls } from "@/lib/admin-styles";
+import {
+  inputCls,
+  selectCls,
+  textareaCls,
+  labelCls,
+  primaryBtnCls,
+  secondaryBtnCls,
+  cardCls,
+} from "@/lib/admin-styles";
+import {
+  AdminPageHeader,
+  AdminStatCard,
+  AdminToast,
+  AdminModal,
+  AdminConfirmDeleteModal,
+  type AdminToastState,
+} from "@/components/AdminUI";
 import { createProject, updateProject, deleteProject } from "./actions";
 
 type ModalState =
   | { kind: "confirm-delete"; id: string; name: string }
   | { kind: "edit"; project: Project };
 
-type ToastState = { message: string; variant: "success" | "added" };
+type StatusFilter = "all" | ProjectStatus;
 
-export default function ProjectsClient({ initialProjects }: { initialProjects: Project[] }) {
+export default function ProjectsClient({
+  initialProjects,
+}: {
+  initialProjects: Project[];
+}) {
   const [showForm, setShowForm] = useState(false);
   const [list, setList] = useState<Project[]>(initialProjects);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [modal, setModal] = useState<ModalState | null>(null);
-  const [toast, setToast] = useState<ToastState | null>(null);
+  const [toast, setToast] = useState<AdminToastState | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const counts = {
-    total: list.length,
-    "in-progress": list.filter((p) => p.status === "in-progress").length,
-    planning: list.filter((p) => p.status === "planning").length,
-    completed: list.filter((p) => p.status === "completed").length,
-  };
+  const counts = useMemo(
+    () => ({
+      total: list.length,
+      "in-progress": list.filter((p) => p.status === "in-progress").length,
+      planning: list.filter((p) => p.status === "planning").length,
+      completed: list.filter((p) => p.status === "completed").length,
+    }),
+    [list]
+  );
 
-  function showToast(message: string, variant: ToastState["variant"] = "success") {
+  const filteredList = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return list.filter((p) => {
+      if (statusFilter !== "all" && p.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        p.title.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q) ||
+        p.tags.some((t) => t.toLowerCase().includes(q))
+      );
+    });
+  }, [list, query, statusFilter]);
+
+  function showToast(
+    message: string,
+    variant: AdminToastState["variant"] = "success"
+  ) {
     setToast({ message, variant });
     setTimeout(() => setToast(null), 3200);
   }
@@ -51,7 +92,10 @@ export default function ProjectsClient({ initialProjects }: { initialProjects: P
       title: fd.get("title") as string,
       description: fd.get("description") as string,
       status: fd.get("status") as ProjectStatus,
-      tags: ((fd.get("tags") as string) ?? "").split(",").map((t) => t.trim()).filter(Boolean),
+      tags: ((fd.get("tags") as string) ?? "")
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean),
       startDate: (fd.get("startDate") as string) || modal.project.startDate,
       featured: fd.get("featured") === "true",
       githubUrl: (fd.get("github") as string) || null,
@@ -74,8 +118,12 @@ export default function ProjectsClient({ initialProjects }: { initialProjects: P
       title,
       description: fd.get("description") as string,
       status: (fd.get("status") as string) || "planning",
-      tags: ((fd.get("tags") as string) ?? "").split(",").map((t) => t.trim()).filter(Boolean),
-      startDate: (fd.get("startDate") as string) || new Date().toISOString().slice(0, 10),
+      tags: ((fd.get("tags") as string) ?? "")
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean),
+      startDate:
+        (fd.get("startDate") as string) || new Date().toISOString().slice(0, 10),
       featured: fd.get("featured") === "true",
       githubUrl: (fd.get("github") as string) || null,
       liveUrl: (fd.get("live") as string) || null,
@@ -89,173 +137,466 @@ export default function ProjectsClient({ initialProjects }: { initialProjects: P
     });
   }
 
+  const filterButtons: { id: StatusFilter; label: string }[] = [
+    { id: "all", label: `ทั้งหมด (${counts.total})` },
+    { id: "in-progress", label: `${statusConfig["in-progress"].label} (${counts["in-progress"]})` },
+    { id: "planning", label: `${statusConfig.planning.label} (${counts.planning})` },
+    { id: "completed", label: `${statusConfig.completed.label} (${counts.completed})` },
+  ];
+
   return (
-    <div className="mx-auto max-w-6xl px-6 py-12">
+    <div className="mx-auto max-w-6xl px-6 py-12 md:py-16">
+      <AdminToast toast={toast} />
 
-      {/* Modal */}
-      <AnimatePresence>
-        {modal && (
-          <>
-            <motion.div key="backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="fixed inset-0 z-40 bg-stone-900/40 backdrop-blur-sm" onClick={() => setModal(null)} />
-            <motion.div key="modal" initial={{ opacity: 0, scale: 0.94, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.94, y: 16 }} transition={{ type: "spring", stiffness: 400, damping: 30 }} className="fixed inset-0 z-50 flex items-center justify-center px-4" onClick={(e) => e.stopPropagation()}>
+      {/* Delete confirmation */}
+      <AdminConfirmDeleteModal
+        open={modal?.kind === "confirm-delete"}
+        itemName={modal?.kind === "confirm-delete" ? modal.name : ""}
+        isPending={isPending}
+        onCancel={() => setModal(null)}
+        onConfirm={confirmDelete}
+      />
 
-              {modal.kind === "confirm-delete" && (
-                <div className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl shadow-stone-900/20">
-                  <div className="p-6">
-                    <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-red-50">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="text-red-500"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></svg>
-                    </div>
-                    <h2 className="text-center text-base font-semibold text-stone-900">ยืนยันการลบ?</h2>
-                    <p className="mt-2 text-center text-sm leading-relaxed text-stone-500">&ldquo;{modal.name}&rdquo;<br />จะถูกลบออกและไม่สามารถกู้คืนได้</p>
-                  </div>
-                  <div className="flex border-t border-stone-100">
-                    <button onClick={() => setModal(null)} className="flex-1 py-3.5 text-sm font-medium text-stone-500 hover:bg-stone-50">ยกเลิก</button>
-                    <div className="w-px bg-stone-100" />
-                    <button onClick={confirmDelete} disabled={isPending} className="flex-1 py-3.5 text-sm font-semibold text-red-500 hover:bg-red-50 disabled:opacity-50">ลบเลย</button>
-                  </div>
-                </div>
-              )}
-
-              {modal.kind === "edit" && (
-                <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl shadow-stone-900/20">
-                  <div className="flex items-center justify-between border-b border-stone-100 px-6 py-4">
-                    <h2 className="text-sm font-semibold text-stone-900">แก้ไขโปรเจค</h2>
-                    <button onClick={() => setModal(null)} className="flex h-7 w-7 items-center justify-center rounded-lg text-stone-400 hover:bg-stone-100"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
-                  </div>
-                  <form onSubmit={handleEditSave} className="flex flex-col gap-4 px-6 py-5">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div><label className="mb-1.5 block text-xs font-medium text-stone-600">ชื่อโปรเจค <span className="text-red-400">*</span></label><input name="title" required defaultValue={modal.project.title} className={inputCls} /></div>
-                      <div><label className="mb-1.5 block text-xs font-medium text-stone-600">สถานะ</label><select name="status" defaultValue={modal.project.status} className={selectCls}><option value="planning">วางแผน</option><option value="in-progress">กำลังพัฒนา</option><option value="completed">เสร็จแล้ว</option></select></div>
-                    </div>
-                    <div><label className="mb-1.5 block text-xs font-medium text-stone-600">คำอธิบาย <span className="text-red-400">*</span></label><textarea name="description" required rows={2} defaultValue={modal.project.description} className={`${inputCls} resize-none`} /></div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div><label className="mb-1.5 block text-xs font-medium text-stone-600">Tech Stack</label><input name="tags" defaultValue={modal.project.tags.join(", ")} placeholder="Next.js, TypeScript (คั่นด้วย ,)" className={inputCls} /></div>
-                      <div><label className="mb-1.5 block text-xs font-medium text-stone-600">วันที่เริ่ม</label><input name="startDate" type="date" defaultValue={modal.project.startDate} className={inputCls} /></div>
-                    </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div><label className="mb-1.5 block text-xs font-medium text-stone-600">GitHub URL</label><input name="github" type="url" defaultValue={modal.project.githubUrl ?? ""} placeholder="https://github.com/..." className={inputCls} /></div>
-                      <div><label className="mb-1.5 block text-xs font-medium text-stone-600">Live URL</label><input name="live" type="url" defaultValue={modal.project.liveUrl ?? ""} placeholder="https://..." className={inputCls} /></div>
-                    </div>
-                    <div><label className="flex cursor-pointer items-center gap-2 text-sm text-stone-600"><input name="featured" type="checkbox" value="true" defaultChecked={modal.project.featured} className="h-4 w-4 rounded border-stone-300" />แสดงใน Featured</label></div>
-                    <div className="flex items-center gap-3 border-t border-stone-100 pt-3">
-                      <button type="submit" disabled={isPending} className="rounded-lg bg-stone-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50">{isPending ? "กำลังบันทึก..." : "บันทึก"}</button>
-                      <button type="button" onClick={() => setModal(null)} className="rounded-lg border border-stone-200 px-4 py-2.5 text-sm font-medium text-stone-600 hover:bg-stone-100">ยกเลิก</button>
-                    </div>
-                  </form>
-                </div>
-              )}
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-
-      {/* Toast */}
-      <AnimatePresence>
-        {toast && (
-          <motion.div key={toast.message} initial={{ opacity: 0, y: -16, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -10, scale: 0.96 }} transition={{ type: "spring", stiffness: 420, damping: 28 }} className="fixed right-6 top-20 z-50 flex items-center gap-3 rounded-xl bg-stone-900 px-5 py-3.5 shadow-xl">
-            <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${toast.variant === "success" ? "bg-emerald-500/20" : "bg-sky-500/20"}`}>
-              {toast.variant === "success" ? <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-400"><polyline points="20 6 9 17 4 12" /></svg> : <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-sky-400"><path d="M12 5v14M5 12h14" /></svg>}
+      {/* Edit modal */}
+      <AdminModal
+        open={modal?.kind === "edit"}
+        onClose={() => setModal(null)}
+        eyebrow="edit_project"
+        title="แก้ไขโปรเจค"
+        maxWidth="max-w-xl"
+      >
+        {modal?.kind === "edit" && (
+          <form
+            key={modal.project.id}
+            onSubmit={handleEditSave}
+            className="flex flex-col gap-4"
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className={labelCls}>
+                  ชื่อโปรเจค <span className="text-red-500">*</span>
+                </label>
+                <input
+                  name="title"
+                  required
+                  defaultValue={modal.project.title}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>สถานะ</label>
+                <select
+                  name="status"
+                  defaultValue={modal.project.status}
+                  className={selectCls}
+                >
+                  <option value="planning">วางแผน</option>
+                  <option value="in-progress">กำลังพัฒนา</option>
+                  <option value="completed">เสร็จแล้ว</option>
+                </select>
+              </div>
             </div>
-            <p className="text-sm font-medium text-stone-100">{toast.message}</p>
-          </motion.div>
+            <div>
+              <label className={labelCls}>
+                คำอธิบาย <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                name="description"
+                required
+                rows={3}
+                defaultValue={modal.project.description}
+                className={textareaCls}
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className={labelCls}>Tech Stack</label>
+                <input
+                  name="tags"
+                  defaultValue={modal.project.tags.join(", ")}
+                  placeholder="Next.js, TypeScript (คั่นด้วย ,)"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>วันที่เริ่ม</label>
+                <input
+                  name="startDate"
+                  type="date"
+                  defaultValue={modal.project.startDate}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className={labelCls}>GitHub URL</label>
+                <input
+                  name="github"
+                  type="url"
+                  defaultValue={modal.project.githubUrl ?? ""}
+                  placeholder="https://github.com/..."
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Live URL</label>
+                <input
+                  name="live"
+                  type="url"
+                  defaultValue={modal.project.liveUrl ?? ""}
+                  placeholder="https://..."
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#e2dacb] bg-[#f6f2ea] px-4 py-3 text-sm text-stone-700">
+              <input
+                name="featured"
+                type="checkbox"
+                value="true"
+                defaultChecked={modal.project.featured}
+                className="h-4 w-4 rounded border-[#cbbba3] accent-stone-900"
+              />
+              <span>แสดงเป็นโปรเจค Featured บนหน้าแรก</span>
+            </label>
+            <div className="flex items-center justify-end gap-2.5 border-t border-[#ece5d7] pt-4">
+              <button
+                type="button"
+                onClick={() => setModal(null)}
+                className={secondaryBtnCls}
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className={primaryBtnCls}
+              >
+                {isPending ? "กำลังบันทึก..." : "บันทึกการแก้ไข"}
+              </button>
+            </div>
+          </form>
         )}
-      </AnimatePresence>
+      </AdminModal>
 
       {/* Header */}
-      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="mb-10 flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-stone-900">Projects</h1>
-          <p className="mt-1 text-sm text-stone-500">เพิ่ม แก้ไข และลบโปรเจค</p>
-        </div>
-        <button onClick={() => setShowForm((v) => !v)} className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700">
-          {showForm ? "ยกเลิก" : "+ เพิ่มโปรเจค"}
-        </button>
-      </motion.div>
+      <AdminPageHeader
+        eyebrow="admin_projects"
+        title="Projects"
+        description="เพิ่ม แก้ไข เปลี่ยนสถานะ และกำหนดผลงาน Featured ที่แสดงบนหน้าเว็บไซต์"
+        actions={
+          <button
+            type="button"
+            onClick={() => setShowForm((v) => !v)}
+            className={showForm ? secondaryBtnCls : primaryBtnCls}
+          >
+            {showForm ? "ปิดฟอร์ม" : "+ เพิ่มโปรเจค"}
+          </button>
+        }
+      />
 
       {/* Stats */}
-      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          { label: "Total", value: counts.total },
-          { label: statusConfig["in-progress"].label, value: counts["in-progress"] },
-          { label: statusConfig.planning.label, value: counts.planning },
-          { label: statusConfig.completed.label, value: counts.completed },
-        ].map((stat, i) => (
-          <motion.div key={stat.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07, duration: 0.35 }} className="rounded-xl border border-stone-200 bg-white p-4">
-            <p className="font-mono text-[10px] uppercase tracking-widest text-stone-400">{stat.label}</p>
-            <p className="mt-1 text-2xl font-bold text-stone-900">{stat.value}</p>
-          </motion.div>
-        ))}
+      <div className="mb-8 grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+        <AdminStatCard label="Total" value={counts.total} delay={0.04} />
+        <AdminStatCard
+          label={statusConfig["in-progress"].label}
+          value={counts["in-progress"]}
+          dotColor={statusConfig["in-progress"].dot}
+          delay={0.08}
+        />
+        <AdminStatCard
+          label={statusConfig.planning.label}
+          value={counts.planning}
+          dotColor={statusConfig.planning.dot}
+          delay={0.12}
+        />
+        <AdminStatCard
+          label={statusConfig.completed.label}
+          value={counts.completed}
+          dotColor={statusConfig.completed.dot}
+          delay={0.16}
+        />
       </div>
 
       {/* Add form */}
       <AnimatePresence>
         {showForm && (
-          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.3 }} className="overflow-hidden">
-            <div className="mb-8 rounded-2xl border border-stone-200 bg-stone-50 p-6">
-              <p className="mb-6 text-sm font-semibold text-stone-900">เพิ่มโปรเจคใหม่</p>
+          <m.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden"
+          >
+            <div className={`${cardCls} mb-8 p-6`}>
+              <div className="mb-5 border-b border-[#ece5d7] pb-4">
+                <p className="font-mono text-[10px] uppercase tracking-widest text-amber-800/80">
+                  {"// new_project"}
+                </p>
+                <p className="mt-0.5 text-base font-semibold text-stone-900">
+                  เพิ่มโปรเจคใหม่
+                </p>
+              </div>
               <form onSubmit={handleAdd} className="flex flex-col gap-4">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div><label className="mb-1.5 block text-xs font-medium text-stone-600">ชื่อโปรเจค <span className="text-red-400">*</span></label><input name="title" required placeholder="My Awesome App" className={inputCls} /></div>
-                  <div><label className="mb-1.5 block text-xs font-medium text-stone-600">สถานะ</label><select name="status" className={selectCls}><option value="planning">วางแผน</option><option value="in-progress">กำลังพัฒนา</option><option value="completed">เสร็จแล้ว</option></select></div>
+                  <div>
+                    <label className={labelCls}>
+                      ชื่อโปรเจค <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      name="title"
+                      required
+                      placeholder="My Awesome App"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>สถานะ</label>
+                    <select name="status" className={selectCls}>
+                      <option value="planning">วางแผน</option>
+                      <option value="in-progress">กำลังพัฒนา</option>
+                      <option value="completed">เสร็จแล้ว</option>
+                    </select>
+                  </div>
                 </div>
-                <div><label className="mb-1.5 block text-xs font-medium text-stone-600">คำอธิบาย <span className="text-red-400">*</span></label><textarea name="description" required rows={2} placeholder="อธิบายสั้นๆ..." className={`${inputCls} resize-none`} /></div>
+                <div>
+                  <label className={labelCls}>
+                    คำอธิบาย <span className="text-red-500">*</span>
+                  </label>
+                  <textarea
+                    name="description"
+                    required
+                    rows={2}
+                    placeholder="อธิบายภาพรวมและปัญหาที่โปรเจคนี้ช่วยแก้..."
+                    className={textareaCls}
+                  />
+                </div>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div><label className="mb-1.5 block text-xs font-medium text-stone-600">Tech Stack</label><input name="tags" placeholder="Next.js, TypeScript (คั่นด้วย ,)" className={inputCls} /></div>
-                  <div><label className="mb-1.5 block text-xs font-medium text-stone-600">วันที่เริ่ม</label><input name="startDate" type="date" className={inputCls} /></div>
+                  <div>
+                    <label className={labelCls}>Tech Stack</label>
+                    <input
+                      name="tags"
+                      placeholder="Next.js, TypeScript, Prisma (คั่นด้วย ,)"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>วันที่เริ่ม</label>
+                    <input name="startDate" type="date" className={inputCls} />
+                  </div>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div><label className="mb-1.5 block text-xs font-medium text-stone-600">GitHub URL</label><input name="github" type="url" placeholder="https://github.com/..." className={inputCls} /></div>
-                  <div><label className="mb-1.5 block text-xs font-medium text-stone-600">Live URL</label><input name="live" type="url" placeholder="https://..." className={inputCls} /></div>
+                  <div>
+                    <label className={labelCls}>GitHub URL</label>
+                    <input
+                      name="github"
+                      type="url"
+                      placeholder="https://github.com/..."
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Live URL</label>
+                    <input
+                      name="live"
+                      type="url"
+                      placeholder="https://..."
+                      className={inputCls}
+                    />
+                  </div>
                 </div>
-                <div><label className="flex cursor-pointer items-center gap-2 text-sm text-stone-600"><input name="featured" type="checkbox" value="true" className="h-4 w-4 rounded border-stone-300" />แสดงใน Featured</label></div>
-                <div className="flex items-center gap-3 border-t border-stone-200 pt-4">
-                  <button type="submit" disabled={isPending} className="rounded-lg bg-stone-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50">{isPending ? "กำลังบันทึก..." : "บันทึก"}</button>
-                  <button type="button" onClick={() => setShowForm(false)} className="rounded-lg border border-stone-200 px-4 py-2.5 text-sm font-medium text-stone-600 hover:bg-stone-100">ยกเลิก</button>
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#e2dacb] bg-[#f6f2ea] px-4 py-3 text-sm text-stone-700">
+                  <input
+                    name="featured"
+                    type="checkbox"
+                    value="true"
+                    className="h-4 w-4 rounded border-[#cbbba3] accent-stone-900"
+                  />
+                  <span>แสดงเป็นโปรเจค Featured บนหน้าแรก</span>
+                </label>
+                <div className="flex items-center gap-2.5 border-t border-[#ece5d7] pt-4">
+                  <button
+                    type="submit"
+                    disabled={isPending}
+                    className={primaryBtnCls}
+                  >
+                    {isPending ? "กำลังบันทึก..." : "บันทึกโปรเจค"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowForm(false)}
+                    className={secondaryBtnCls}
+                  >
+                    ยกเลิก
+                  </button>
                 </div>
               </form>
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
-      {/* Project list */}
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.32, duration: 0.38 }} className="overflow-hidden rounded-2xl border border-stone-200">
-        <div className="border-b border-stone-200 bg-stone-50 px-4 py-3">
-          <p className="font-mono text-[11px] uppercase tracking-widest text-stone-400">Projects ({list.length})</p>
+      {/* Filter & Search bar */}
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {filterButtons.map((btn) => {
+            const active = statusFilter === btn.id;
+            return (
+              <button
+                key={btn.id}
+                type="button"
+                onClick={() => setStatusFilter(btn.id)}
+                className={`rounded-lg border px-3 py-1.5 font-mono text-[11px] transition-all ${
+                  active
+                    ? "border-stone-900 bg-stone-900 text-[#f6f2ea]"
+                    : "border-[#dfd6c5] bg-[#fbf9f5] text-stone-600 hover:border-stone-400 hover:text-stone-900"
+                }`}
+              >
+                {btn.label}
+              </button>
+            );
+          })}
         </div>
-        {list.length === 0 ? (
-          <div className="py-16 text-center text-sm text-stone-400">ยังไม่มีโปรเจค — กด &quot;+ เพิ่มโปรเจค&quot; เพื่อเริ่มต้น</div>
+
+        <div className="relative w-full sm:w-64">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="ค้นหาชื่อหรือ tag..."
+            className="w-full rounded-xl border border-[#dfd6c5] bg-[#fbf9f5] py-2 pl-9 pr-3.5 text-xs text-stone-900 placeholder-stone-400 outline-none transition-all focus:border-stone-500 focus:ring-2 focus:ring-amber-900/10"
+          />
+        </div>
+      </div>
+
+      {/* Project list */}
+      <m.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2, duration: 0.35 }}
+        className={`${cardCls} overflow-hidden`}
+      >
+        <div className="flex items-center justify-between border-b border-[#ece5d7] bg-[#f6f2ea]/85 px-5 py-3">
+          <p className="font-mono text-[11px] uppercase tracking-widest text-stone-500">
+            Projects ({filteredList.length})
+          </p>
+          <p className="hidden font-mono text-[10px] uppercase tracking-widest text-stone-400 sm:block">
+            Start Date · Actions
+          </p>
+        </div>
+
+        {filteredList.length === 0 ? (
+          <div className="px-6 py-16 text-center text-sm text-stone-400">
+            {list.length === 0
+              ? 'ยังไม่มีโปรเจค — กด "+ เพิ่มโปรเจค" เพื่อเริ่มต้น'
+              : "ไม่พบโปรเจคที่ตรงกับเงื่อนไขการค้นหา"}
+          </div>
         ) : (
-          <ul className="divide-y divide-stone-100">
+          <ul className="divide-y divide-[#ece5d7]">
             <AnimatePresence initial={false}>
-              {list.map((p) => {
-                const cfg = statusConfig[p.status as ProjectStatus] ?? statusConfig.planning;
+              {filteredList.map((p) => {
+                const cfg =
+                  statusConfig[p.status as ProjectStatus] ??
+                  statusConfig.planning;
                 return (
-                  <motion.li key={p.id} layout initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40, transition: { duration: 0.22 } }} transition={{ duration: 0.3 }} className="flex flex-col gap-3 bg-white px-4 py-4 transition-colors hover:bg-stone-50 sm:flex-row sm:items-center sm:gap-4">
+                  <m.li
+                    key={p.id}
+                    layout
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 24, transition: { duration: 0.2 } }}
+                    transition={{ duration: 0.25 }}
+                    className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-[#f6f2ea]/70 sm:flex-row sm:items-center sm:gap-5"
+                  >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-medium text-stone-900">{p.title}</p>
-                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${cfg.color}`}><span className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />{cfg.label}</span>
-                        {p.featured && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700">Featured</span>}
+                        <p className="text-sm font-semibold text-stone-900">
+                          {p.title}
+                        </p>
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${cfg.color}`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />
+                          {cfg.label}
+                        </span>
+                        {p.featured && (
+                          <span className="rounded-md border border-amber-800/20 bg-amber-900/10 px-2 py-0.5 font-mono text-[10px] font-medium text-amber-900">
+                            Featured
+                          </span>
+                        )}
                       </div>
-                      <p className="mt-0.5 line-clamp-1 text-xs text-stone-400">{p.description}</p>
-                      {p.tags.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{p.tags.map((tag) => <span key={tag} className="rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 font-mono text-[10px] text-stone-500">{tag}</span>)}</div>}
+                      <p className="mt-1 line-clamp-1 text-xs leading-relaxed text-stone-500">
+                        {p.description}
+                      </p>
+                      {p.tags.length > 0 && (
+                        <div className="mt-2.5 flex flex-wrap gap-1.5">
+                          {p.tags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded-md border border-[#e5decb] bg-[#f6f2ea] px-2 py-0.5 font-mono text-[10px] text-stone-600"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    <p className="shrink-0 font-mono text-[11px] text-stone-300">{p.startDate}</p>
-                    <div className="flex shrink-0 items-center gap-3 font-mono text-[11px]">
-                      <Link href={`/projects/${p.id}`} target="_blank" className="text-stone-400 hover:text-stone-700">ดู</Link>
-                      <span className="text-stone-200">|</span>
-                      <button onClick={() => setModal({ kind: "edit", project: p })} className="text-stone-500 hover:text-stone-900">แก้ไข</button>
-                      <span className="text-stone-200">|</span>
-                      <button onClick={() => setModal({ kind: "confirm-delete", id: p.id, name: p.title })} className="text-red-400 hover:text-red-600">ลบ</button>
+
+                    <p className="shrink-0 font-mono text-[11px] text-stone-400">
+                      {p.startDate}
+                    </p>
+
+                    <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px]">
+                      <Link
+                        href={`/projects/${p.id}`}
+                        target="_blank"
+                        className="rounded-lg border border-transparent px-2.5 py-1.5 text-stone-500 transition-colors hover:border-[#dfd6c5] hover:bg-[#fbf9f5] hover:text-stone-900"
+                      >
+                        ดู ↗
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setModal({ kind: "edit", project: p })}
+                        className="rounded-lg border border-[#dfd6c5] bg-[#fbf9f5] px-2.5 py-1.5 text-stone-700 transition-colors hover:border-stone-400 hover:text-stone-900"
+                      >
+                        แก้ไข
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setModal({
+                            kind: "confirm-delete",
+                            id: p.id,
+                            name: p.title,
+                          })
+                        }
+                        className="rounded-lg border border-transparent px-2.5 py-1.5 text-red-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                      >
+                        ลบ
+                      </button>
                     </div>
-                  </motion.li>
+                  </m.li>
                 );
               })}
             </AnimatePresence>
           </ul>
         )}
-      </motion.div>
+      </m.div>
     </div>
   );
 }
