@@ -105,81 +105,85 @@ async function handleTextMessage(event: LineWebhookEvent) {
     return;
   }
 
-  // Fast instant shortcuts (zero LLM latency)
-  if (lower === "/help" || lower === "help" || lower === "คำสั่ง") {
-    await replyLineMessage(replyToken, [buildHelpMessage()]);
-    return;
-  }
-
-  if (
-    lower === "/projects" ||
-    lower === "ดูโปรเจกต์" ||
-    lower === "ดูโปรเจกต์ทั้งหมด" ||
-    lower === "ดูโปรเจค" ||
-    lower === "ดูโปรเจคทั้งหมด"
-  ) {
-    const fullProjects = await db.project.findMany({
-      orderBy: { createdAt: "desc" },
-    });
-    await replyLineMessage(replyToken, [
-      buildProjectsCarouselMessage(fullProjects),
-    ]);
-    return;
-  }
-
-  if (
-    lower === "/blocks" ||
-    lower === "ดูโน้ต" ||
-    lower === "ดูโน้ตล่าสุด" ||
-    lower === "ดู blocks"
-  ) {
-    const fullBlocks = await db.block.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 10,
-    });
-    await replyLineMessage(replyToken, [buildBlocksCarouselMessage(fullBlocks)]);
-    return;
-  }
-
-  if (
-    lower === "/photos" ||
-    lower === "ดูรูป" ||
-    lower === "ดูรูปทั้งหมด" ||
-    lower === "ดูรูปในแกลเลอรี" ||
-    lower === "ดูแกลเลอรี"
-  ) {
-    const fullPhotos = await db.photo.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 10,
-    });
-    await replyLineMessage(replyToken, [buildPhotosCarouselMessage(fullPhotos)]);
-    return;
-  }
-
-  if (
-    lower === "/about" ||
-    lower === "ดูโปรไฟล์" ||
-    lower === "ดูหน้า about" ||
-    lower === "ดูข้อมูลหน้า about"
-  ) {
-    const [profile, skills, experience] = await Promise.all([
-      db.profile.findUnique({ where: { id: "singleton" } }),
-      db.skillGroup.findMany({ orderBy: { createdAt: "asc" } }),
-      db.experience.findMany({ orderBy: { order: "asc" } }),
-    ]);
-    await replyLineMessage(replyToken, [
-      buildAboutOverviewMessage({
-        profile: profile ?? PROFILE_DEFAULTS,
-        skills,
-        experience,
-      }),
-    ]);
-    return;
-  }
-
-  await showLineLoading(userId, 25);
-
+  // Fast instant shortcuts + AI agent all wrapped safely in try/catch
   try {
+    if (lower === "/help" || lower === "help" || lower === "คำสั่ง") {
+      await replyLineMessage(replyToken, [buildHelpMessage()]);
+      return;
+    }
+
+    if (
+      lower === "/projects" ||
+      lower === "ดูโปรเจกต์" ||
+      lower === "ดูโปรเจกต์ทั้งหมด" ||
+      lower === "ดูโปรเจค" ||
+      lower === "ดูโปรเจคทั้งหมด"
+    ) {
+      const fullProjects = await db.project.findMany({
+        orderBy: { createdAt: "desc" },
+      });
+      await replyLineMessage(replyToken, [
+        buildProjectsCarouselMessage(fullProjects),
+      ]);
+      return;
+    }
+
+    if (
+      lower === "/blocks" ||
+      lower === "ดูโน้ต" ||
+      lower === "ดูโน้ตล่าสุด" ||
+      lower === "ดู blocks"
+    ) {
+      const fullBlocks = await db.block.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      });
+      await replyLineMessage(replyToken, [
+        buildBlocksCarouselMessage(fullBlocks),
+      ]);
+      return;
+    }
+
+    if (
+      lower === "/photos" ||
+      lower === "ดูรูป" ||
+      lower === "ดูรูปทั้งหมด" ||
+      lower === "ดูรูปในแกลเลอรี" ||
+      lower === "ดูแกลเลอรี"
+    ) {
+      const fullPhotos = await db.photo.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      });
+      await replyLineMessage(replyToken, [
+        buildPhotosCarouselMessage(fullPhotos),
+      ]);
+      return;
+    }
+
+    if (
+      lower === "/about" ||
+      lower === "ดูโปรไฟล์" ||
+      lower === "ดูหน้า about" ||
+      lower === "ดูข้อมูลหน้า about"
+    ) {
+      const [profile, skills, experience] = await Promise.all([
+        db.profile.findUnique({ where: { id: "singleton" } }),
+        db.skillGroup.findMany({ orderBy: { createdAt: "asc" } }),
+        db.experience.findMany({ orderBy: { order: "asc" } }),
+      ]);
+      await replyLineMessage(replyToken, [
+        buildAboutOverviewMessage({
+          profile: profile ?? PROFILE_DEFAULTS,
+          skills,
+          experience,
+        }),
+      ]);
+      return;
+    }
+
+    await showLineLoading(userId, 25);
+
     const activePending = await getActivePendingAction(userId);
     const messages = await runLineAdminAgent({
       userId,
@@ -190,7 +194,7 @@ async function handleTextMessage(event: LineWebhookEvent) {
   } catch (err) {
     console.error("[line/webhook] handleTextMessage failed:", err);
     const detail =
-      err instanceof Error ? err.message.slice(0, 180) : "Unknown error";
+      err instanceof Error ? err.message.slice(0, 220) : "Unknown error";
     await replyLineMessage(replyToken, [
       {
         type: "text",

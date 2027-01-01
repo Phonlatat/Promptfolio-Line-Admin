@@ -49,14 +49,27 @@ interface FieldRow {
   value: string;
 }
 
-function truncate(text: string, max: number): string {
-  const trimmed = text.trim();
+function safeText(
+  text: string | null | undefined,
+  max: number,
+  fallback = "-"
+): string {
+  const trimmed = (text ?? "").trim();
+  if (!trimmed) return fallback;
   if (trimmed.length <= max) return trimmed;
   return `${trimmed.slice(0, max - 1)}…`;
 }
 
 function isPublicHttpsUrl(url?: string | null): url is string {
-  return Boolean(url && url.startsWith("https://"));
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!trimmed.startsWith("https://") || /\s/.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 function fieldBox(row: FieldRow) {
@@ -68,14 +81,14 @@ function fieldBox(row: FieldRow) {
     contents: [
       {
         type: "text",
-        text: row.label,
+        text: safeText(row.label, 80, "Field"),
         size: "xs",
         color: COLORS.muted,
         weight: "bold",
       },
       {
         type: "text",
-        text: truncate(row.value || "-", 380),
+        text: safeText(row.value, 380, "-"),
         size: "sm",
         color: COLORS.ink,
         wrap: true,
@@ -96,21 +109,21 @@ function diffBox(diff: DiffEntry) {
     contents: [
       {
         type: "text",
-        text: diff.label,
+        text: safeText(diff.label, 80, "เปลี่ยนแปลง"),
         size: "xs",
         color: COLORS.accent,
         weight: "bold",
       },
       {
         type: "text",
-        text: `เดิม: ${truncate(diff.before || "(ว่าง)", 180)}`,
+        text: `เดิม: ${safeText(diff.before, 180, "(ว่าง)")}`,
         size: "xs",
         color: COLORS.muted,
         wrap: true,
       },
       {
         type: "text",
-        text: `ใหม่: ${truncate(diff.after || "(ลบออก)", 260)}`,
+        text: `ใหม่: ${safeText(diff.after, 260, "(ลบออก)")}`,
         size: "sm",
         color: COLORS.ink,
         weight: "bold",
@@ -239,14 +252,14 @@ function buildConfirmCard(params: {
       contents: [
         {
           type: "text",
-          text: params.badge,
+          text: safeText(params.badge, 60, "DRAFT"),
           size: "xxs",
           weight: "bold",
           color: params.isDanger ? COLORS.danger : COLORS.accent,
         },
         {
           type: "text",
-          text: truncate(params.title, 120),
+          text: safeText(params.title, 120, "Untitled"),
           size: "lg",
           weight: "bold",
           color: COLORS.ink,
@@ -279,7 +292,7 @@ function buildConfirmCard(params: {
 
   return {
     type: "flex",
-    altText: `${params.badge}: ${truncate(params.title, 80)}`,
+    altText: `${safeText(params.badge, 40, "DRAFT")}: ${safeText(params.title, 80, "Item")}`,
     contents: bubble,
   };
 }
@@ -544,7 +557,7 @@ export function buildProjectsCarouselMessage(projects: Project[]): LineMessage {
         },
         {
           type: "text",
-          text: truncate(p.title, 60),
+          text: safeText(p.title, 60, "Untitled Project"),
           size: "md",
           weight: "bold",
           color: COLORS.ink,
@@ -559,7 +572,7 @@ export function buildProjectsCarouselMessage(projects: Project[]): LineMessage {
       contents: [
         {
           type: "text",
-          text: truncate(p.description, 120),
+          text: safeText(p.description, 120, "(ไม่มีคำอธิบาย)"),
           size: "xs",
           color: COLORS.ink,
           wrap: true,
@@ -587,7 +600,7 @@ export function buildProjectsCarouselMessage(projects: Project[]): LineMessage {
             type: "postback",
             label: "✏️ แก้ไขรายการนี้",
             data: `action=focus&entity=project&id=${p.id}`,
-            displayText: `เลือกแก้ไขโปรเจกต์: ${truncate(p.title, 40)}`,
+            displayText: `เลือกแก้ไขโปรเจกต์: ${safeText(p.title, 40, "Project")}`,
           },
         },
         {
@@ -604,7 +617,7 @@ export function buildProjectsCarouselMessage(projects: Project[]): LineMessage {
                 type: "postback",
                 label: p.featured ? "ถอด ⭐" : "⭐ Featured",
                 data: `action=toggle_featured&id=${p.id}`,
-                displayText: `สลับ Featured: ${truncate(p.title, 30)}`,
+                displayText: `สลับ Featured: ${safeText(p.title, 30, "Project")}`,
               },
             },
             {
@@ -616,7 +629,7 @@ export function buildProjectsCarouselMessage(projects: Project[]): LineMessage {
                 type: "postback",
                 label: "🗑️ ลบ",
                 data: `action=ask_delete&entity=project&id=${p.id}`,
-                displayText: `ขอลบโปรเจกต์: ${truncate(p.title, 30)}`,
+                displayText: `ขอลบโปรเจกต์: ${safeText(p.title, 30, "Project")}`,
               },
             },
           ],
@@ -662,7 +675,7 @@ export function buildBlocksCarouselMessage(blocks: Block[]): LineMessage {
         },
         {
           type: "text",
-          text: truncate(b.title, 60),
+          text: safeText(b.title, 60, "Untitled Block"),
           size: "md",
           weight: "bold",
           color: COLORS.ink,
@@ -676,7 +689,7 @@ export function buildBlocksCarouselMessage(blocks: Block[]): LineMessage {
       contents: [
         {
           type: "text",
-          text: truncate(b.body, 150),
+          text: safeText(b.body, 150, "(ไม่มีเนื้อหา)"),
           size: "xs",
           color: COLORS.ink,
           wrap: true,
@@ -698,7 +711,7 @@ export function buildBlocksCarouselMessage(blocks: Block[]): LineMessage {
             type: "postback",
             label: "✏️ แก้ไข",
             data: `action=focus&entity=block&id=${b.id}`,
-            displayText: `เลือกแก้ไข Block: ${truncate(b.title, 40)}`,
+            displayText: `เลือกแก้ไข Block: ${safeText(b.title, 40, "Block")}`,
           },
         },
         {
@@ -710,7 +723,7 @@ export function buildBlocksCarouselMessage(blocks: Block[]): LineMessage {
             type: "postback",
             label: "🗑️ ลบ",
             data: `action=ask_delete&entity=block&id=${b.id}`,
-            displayText: `ขอลบ Block: ${truncate(b.title, 30)}`,
+            displayText: `ขอลบ Block: ${safeText(b.title, 30, "Block")}`,
           },
         },
       ],
@@ -754,7 +767,7 @@ export function buildPhotosCarouselMessage(photos: Photo[]): LineMessage {
           },
           {
             type: "text",
-            text: truncate(p.caption || "(ไม่มี Caption)", 60),
+            text: safeText(p.caption, 60, "(ไม่มี Caption)"),
             size: "sm",
             weight: "bold",
             color: COLORS.ink,
@@ -762,7 +775,7 @@ export function buildPhotosCarouselMessage(photos: Photo[]): LineMessage {
           },
           {
             type: "text",
-            text: truncate(p.alt || "-", 80),
+            text: safeText(p.alt, 80, "-"),
             size: "xxs",
             color: COLORS.muted,
             wrap: true,
@@ -783,7 +796,7 @@ export function buildPhotosCarouselMessage(photos: Photo[]): LineMessage {
               type: "postback",
               label: "✏️ แก้ Caption / Alt",
               data: `action=focus&entity=photo&id=${p.id}`,
-              displayText: `เลือกแก้ไขรูป: ${truncate(p.caption || "Photo", 35)}`,
+              displayText: `เลือกแก้ไขรูป: ${safeText(p.caption, 35, "Photo")}`,
             },
           },
           {
@@ -800,7 +813,7 @@ export function buildPhotosCarouselMessage(photos: Photo[]): LineMessage {
                   type: "postback",
                   label: p.inSlideshow ? "ปิด Slide" : "🎞️ ใส่ Slide",
                   data: `action=toggle_slideshow&id=${p.id}`,
-                  displayText: `สลับ Slideshow: ${truncate(p.caption || "Photo", 30)}`,
+                  displayText: `สลับ Slideshow: ${safeText(p.caption, 30, "Photo")}`,
                 },
               },
               {
@@ -812,7 +825,7 @@ export function buildPhotosCarouselMessage(photos: Photo[]): LineMessage {
                   type: "postback",
                   label: "🗑️ ลบ",
                   data: `action=ask_delete&entity=photo&id=${p.id}`,
-                  displayText: `ขอลบรูป: ${truncate(p.caption || "Photo", 30)}`,
+                  displayText: `ขอลบรูป: ${safeText(p.caption, 30, "Photo")}`,
                 },
               },
             ],
@@ -875,14 +888,14 @@ export function buildAboutOverviewMessage(params: {
         },
         {
           type: "text",
-          text: truncate(profile.name, 50),
+          text: safeText(profile.name, 50, "Admin"),
           size: "md",
           weight: "bold",
           color: COLORS.ink,
         },
         {
           type: "text",
-          text: truncate(profile.title, 60),
+          text: safeText(profile.title, 60, "-"),
           size: "xs",
           color: COLORS.muted,
           wrap: true,
@@ -896,14 +909,14 @@ export function buildAboutOverviewMessage(params: {
       contents: [
         {
           type: "text",
-          text: truncate(profile.description, 160),
+          text: safeText(profile.description, 160, "-"),
           size: "xs",
           color: COLORS.ink,
           wrap: true,
         },
         {
           type: "text",
-          text: `🎓 ${profile.university}\n📍 ${profile.location}`,
+          text: `🎓 ${safeText(profile.university, 60, "-")}\n📍 ${safeText(profile.location, 60, "-")}`,
           size: "xxs",
           color: COLORS.muted,
           wrap: true,
@@ -974,7 +987,7 @@ export function buildAboutOverviewMessage(params: {
       contents: [
         {
           type: "text",
-          text: truncate(skillsSummary, 300),
+          text: safeText(skillsSummary, 300, "ยังไม่มีหมวดหมู่ Skills"),
           size: "xs",
           color: COLORS.ink,
           wrap: true,
@@ -1025,7 +1038,7 @@ export function buildAboutOverviewMessage(params: {
           },
           {
             type: "text",
-            text: truncate(exp.role, 55),
+            text: safeText(exp.role, 55, "Role"),
             size: "md",
             weight: "bold",
             color: COLORS.ink,
@@ -1033,7 +1046,7 @@ export function buildAboutOverviewMessage(params: {
           },
           {
             type: "text",
-            text: truncate(exp.company || "-", 55),
+            text: safeText(exp.company, 55, "-"),
             size: "xs",
             color: COLORS.muted,
           },
@@ -1045,7 +1058,7 @@ export function buildAboutOverviewMessage(params: {
         contents: [
           {
             type: "text",
-            text: truncate(exp.desc || "-", 160),
+            text: safeText(exp.desc, 160, "-"),
             size: "xs",
             color: COLORS.ink,
             wrap: true,
@@ -1067,7 +1080,7 @@ export function buildAboutOverviewMessage(params: {
               type: "postback",
               label: "✏️ แก้ไข",
               data: `action=focus&entity=experience&id=${exp.id}`,
-              displayText: `เลือกแก้ไข Experience: ${truncate(exp.role, 35)}`,
+              displayText: `เลือกแก้ไข Experience: ${safeText(exp.role, 35, "Experience")}`,
             },
           },
           {
@@ -1079,7 +1092,7 @@ export function buildAboutOverviewMessage(params: {
               type: "postback",
               label: "🗑️ ลบ",
               data: `action=ask_delete&entity=experience&id=${exp.id}`,
-              displayText: `ขอลบ Experience: ${truncate(exp.role, 30)}`,
+              displayText: `ขอลบ Experience: ${safeText(exp.role, 30, "Experience")}`,
             },
           },
         ],
@@ -1149,7 +1162,7 @@ export function buildClientInquiryFlexMessage(params: {
           },
           {
             type: "text",
-            text: truncate(`${params.clientName} — ${params.projectType}`, 90),
+            text: safeText(`${params.clientName} — ${params.projectType}`, 90, "New Inquiry"),
             size: "lg",
             weight: "bold",
             color: COLORS.ink,
