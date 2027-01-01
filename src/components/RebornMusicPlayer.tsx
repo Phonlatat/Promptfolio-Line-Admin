@@ -10,7 +10,7 @@ import {
 } from "@/lib/reborn-lofi-engine";
 
 const VOLUME_STORAGE_KEY = "promptfolio_reborn_bgm_vol";
-const MODE_STORAGE_KEY = "promptfolio_reborn_bgm_mode";
+const MODE_STORAGE_KEY = "promptfolio_reborn_bgm_mode_v2";
 
 // Deterministic ember particles for the Dying Will Sky Flame aura
 const FLAME_EMBERS = [
@@ -23,7 +23,7 @@ const FLAME_EMBERS = [
 ] as const;
 
 const BAR_COUNT = 12;
-const DEFAULT_PREF_SNAPSHOT = "0.36|op";
+const DEFAULT_PREF_SNAPSHOT = "0.42|melody";
 
 const prefListeners = new Set<() => void>();
 
@@ -37,13 +37,13 @@ function subscribePrefs(listener: () => void) {
 function getPrefsSnapshot(): string {
   try {
     const rawVol = window.localStorage.getItem(VOLUME_STORAGE_KEY);
-    const parsedVol = rawVol !== null ? Number(rawVol) : 0.36;
+    const parsedVol = rawVol !== null ? Number(rawVol) : 0.42;
     const vol =
       !Number.isNaN(parsedVol) && parsedVol >= 0 && parsedVol <= 1
         ? parsedVol
-        : 0.36;
+        : 0.42;
     const rawMode = window.localStorage.getItem(MODE_STORAGE_KEY);
-    const mode: RebornAudioMode = rawMode === "lofi" ? "lofi" : "op";
+    const mode: RebornAudioMode = rawMode === "lofi" ? "lofi" : "melody";
     return `${vol}|${mode}`;
   } catch {
     return DEFAULT_PREF_SNAPSHOT;
@@ -73,7 +73,7 @@ export default function RebornMusicPlayer() {
   );
   const [volStr, modeStr] = prefSnapshot.split("|");
   const volume = Number(volStr) || 0;
-  const mode: RebornAudioMode = modeStr === "lofi" ? "lofi" : "op";
+  const mode: RebornAudioMode = modeStr === "lofi" ? "lofi" : "melody";
 
   const [playing, setPlaying] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -319,19 +319,19 @@ export default function RebornMusicPlayer() {
 
                   <div className="min-w-0">
                     <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-amber-300/90">
-                      Vongola Sky · OP BGM
+                      Vongola Sky · BGM
                     </p>
                     <p className="truncate text-sm font-semibold tracking-tight text-[#fbf9f5]">
-                      Hyper Sky · Opening
+                      Sky Melody · Reborn
                     </p>
                     <p className="truncate font-mono text-[10px] text-stone-300/80">
-                      {mode === "op"
+                      {mode === "melody"
                         ? lang === "en"
-                          ? "Reborn Anime OP · 136 BPM"
-                          : "เพลงเปิดสไตล์รีบอร์น · 136 BPM"
+                          ? "Felt Piano & Music Box · 106 BPM"
+                          : "เมโลดี้เปียโน & กล่องดนตรี · 106 BPM"
                         : lang === "en"
-                          ? "Chill Lo-Fi Remix · 92 BPM"
-                          : "เวอร์ชัน Lo-Fi ชิลล์ๆ · 92 BPM"}
+                          ? "Cozy Rhodes Lo-Fi · 82 BPM"
+                          : "โลไฟ Rhodes ชิลล์ๆ · 82 BPM"}
                     </p>
                   </div>
                 </div>
@@ -425,7 +425,7 @@ export default function RebornMusicPlayer() {
                   )}
                 </button>
 
-                {/* Anime OP / Chill Lo-Fi toggle */}
+                {/* Melody / Lo-Fi toggle */}
                 <div
                   role="group"
                   aria-label="Audio style"
@@ -433,14 +433,14 @@ export default function RebornMusicPlayer() {
                 >
                   <button
                     type="button"
-                    onClick={() => handleModeChange("op")}
+                    onClick={() => handleModeChange("melody")}
                     className={`rounded-[10px] px-2.5 py-1 transition-colors ${
-                      mode === "op"
+                      mode === "melody"
                         ? "bg-[#fbf9f5] font-semibold text-amber-900 shadow-xs"
                         : "text-stone-500 hover:text-stone-800"
                     }`}
                   >
-                    Anime OP
+                    Melody
                   </button>
                   <button
                     type="button"
@@ -553,15 +553,15 @@ export default function RebornMusicPlayer() {
             whileTap={{ scale: 0.94 }}
             onClick={togglePlay}
             aria-label={playing ? "Pause Reborn BGM" : "Play Reborn BGM"}
-                title={
-                  playing
-                    ? lang === "en"
-                      ? "Pause BGM"
-                      : "หยุดเพลง"
-                    : lang === "en"
-                      ? "Play Reborn Anime OP BGM"
-                      : "เปิดเพลงเปิดสไตล์รีบอร์น"
-                }
+            title={
+              playing
+                ? lang === "en"
+                  ? "Pause BGM"
+                  : "หยุดเพลง"
+                : lang === "en"
+                  ? "Play Sky Melody & Lo-Fi BGM"
+                  : "เปิดเพลงเมโลดี้ / Lo-Fi รีบอร์น"
+            }
             className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
               playing
                 ? "bg-gradient-to-br from-amber-600 to-amber-800 text-amber-50"
@@ -643,12 +643,12 @@ export default function RebornMusicPlayer() {
             <span className="hidden flex-col leading-tight sm:flex">
               <span className="text-[11px] font-semibold tracking-tight">
                 {playing
-                  ? mode === "op"
-                    ? "Hyper Sky · OP"
-                    : "Sky Flame · Lo-Fi"
+                  ? mode === "melody"
+                    ? "Sky Melody"
+                    : "Sky Lo-Fi"
                   : lang === "en"
-                    ? "Reborn OP BGM"
-                    : "เพลงเปิดรีบอร์น"}
+                    ? "Reborn Melody"
+                    : "เมโลดี้รีบอร์น"}
               </span>
               <span
                 className={`font-mono text-[9.5px] ${
