@@ -1,196 +1,211 @@
 # Promptfolio
 
-> **Full-Stack Personal Portfolio, Project Tracker, Self-Hosted CMS & LINE AI Remote Admin**  
-> ออกแบบในสไตล์ **Warm Minimal Software Engineer** — เรียบสะอาด โหลดไวระดับ Edge/ISR พร้อมงาน **Interactive 3D ASCII Art (60 FPS Canvas)**, ระบบเปลี่ยนภาษาอัตโนมัติ **ไทย ↔ English**, **Admin Panel** จัดการเนื้อหาได้เอง และ **LINE Remote Admin Bot** ที่ให้เจ้าของเว็บสั่งเพิ่มโปรเจกต์ เขียนโน้ต และอัปโหลดรูปขึ้นเว็บจริงได้ทันทีผ่านแชต LINE ด้วย **Gemini AI + Flex Message Confirmation**
+> **Full-Stack Personal Portfolio, Self-Hosted CMS, Public AI Assistant, LINE Full CMS v2 Bot & Web Audio BGM**  
+> ออกแบบในสไตล์ **Warm Minimal Software Engineer** (`#f6f2ea` / `#fbf9f5` / `amber-800` / `stone-900`) — เรียบสะอาด โหลดไวระดับ Edge/ISR พร้อม **5 Custom 3D ASCII Holograms (7,200 จุด · 60 FPS Canvas)**, ระบบเปลี่ยนภาษาอัตโนมัติ **ไทย ↔ English**, หน้า **Dynamic `/resume`** พิมพ์เป็น PDF A4 ได้ทันที, **Reborn Sky Flame BGM Player (Melody & Lo-Fi)**, **Public AI Portfolio Assistant** ที่ช่วยตอบคำถามและส่งบรีฟลูกค้าเข้า LINE, และ **LINE Remote Admin Bot (Full CMS v2)** ที่แก้ไขเนื้อหาเว็บได้ครบทุกตารางพร้อมนำเข้า **GitHub Repo → Case Study** อัตโนมัติ
 
 ---
 
 ## สารบัญ (Table of Contents)
 
 1. [ภาพรวมโปรเจกต์ (Overview)](#1-ภาพรวมโปรเจกต์-overview)
-2. [ฟีเจอร์หลัก (Key Features)](#2-ฟีเจอร์หลัก-key-features)
-3. [Tech Stack](#3-tech-stack)
-4. [สถาปัตยกรรมระบบ (Architecture & Data Flow)](#4-สถาปัตยกรรมระบบ-architecture--data-flow)
-5. [โครงสร้างไฟล์ (Project Structure)](#5-โครงสร้างไฟล์-project-structure)
-6. [ระบบ LINE Remote Admin (AI-Powered Bot)](#6-ระบบ-line-remote-admin-ai-powered-bot)
-7. [เจาะลึกเทคนิคสำคัญสำหรับศึกษาต่อ (Engineering Deep Dive)](#7-เจาะลึกเทคนิคสำคัญสำหรับศึกษาต่อ-engineering-deep-dive)
-8. [โครงสร้างฐานข้อมูล (Database Schema)](#8-โครงสร้างฐานข้อมูล-database-schema)
-9. [เส้นทางทั้งหมด (Routes & API Reference)](#9-เส้นทางทั้งหมด-routes--api-reference)
-10. [การติดตั้งและรันบนเครื่อง (Local Setup)](#10-การติดตั้งและรันบนเครื่อง-local-setup)
-11. [คำสั่งที่ใช้บ่อย & Deployment (Vercel)](#11-คำสั่งที่ใช้บ่อย--deployment-vercel)
+2. [อัปเดตฟีเจอร์ล่าสุด (What's New)](#2-อัปเดตฟีเจอร์ล่าสุด-whats-new)
+3. [ฟีเจอร์หลักทั้งหมด (Key Features)](#3-ฟีเจอร์หลักทั้งหมด-key-features)
+4. [Tech Stack](#4-tech-stack)
+5. [สถาปัตยกรรมระบบ (Architecture & Data Flow)](#5-สถาปัตยกรรมระบบ-architecture--data-flow)
+6. [โครงสร้างไฟล์ (Project Structure)](#6-โครงสร้างไฟล์-project-structure)
+7. [ระบบ LINE Remote Admin (Full CMS v2)](#7-ระบบ-line-remote-admin-full-cms-v2)
+8. [Public AI Assistant, Security & Token Optimization](#8-public-ai-assistant-security--token-optimization)
+9. [เจาะลึกเทคนิคสำคัญสำหรับศึกษาต่อ (Engineering Deep Dive)](#9-เจาะลึกเทคนิคสำคัญสำหรับศึกษาต่อ-engineering-deep-dive)
+10. [โครงสร้างฐานข้อมูล (Database Schema)](#10-โครงสร้างฐานข้อมูล-database-schema)
+11. [เส้นทางทั้งหมด (Routes & API Reference)](#11-เส้นทางทั้งหมด-routes--api-reference)
+12. [การติดตั้งและรันบนเครื่อง (Local Setup)](#12-การติดตั้งและรันบนเครื่อง-local-setup)
+13. [คำสั่งที่ใช้บ่อย & Deployment (Vercel)](#13-คำสั่งที่ใช้บ่อย--deployment-vercel)
 
 ---
 
 ## 1. ภาพรวมโปรเจกต์ (Overview)
 
-**Promptfolio** พัฒนาขึ้นเพื่อเป็นระบบครบวงจรทั้ง 4 บทบาท:
-- **Client-Ready Portfolio**: หน้าแนะนำตัว บริการที่รับพัฒนา ขั้นตอนการทำงาน และผลงานจริงสำหรับส่งให้ลูกค้าหรือผู้ว่าจ้าง
-- **Project & Knowledge Tracker**: เก็บสถานะโปรเจกต์ (`planning`, `in-progress`, `completed`), Tech Stack, ลิงก์ Demo/GitHub และบันทึกความรู้ (Blocks)
-- **Self-Hosted CMS (Web Admin Panel)**: จัดการโปรเจกต์, โน้ต, ประวัติส่วนตัว, ทักษะ, ประสบการณ์ และอัปโหลดรูปภาพเข้า Supabase Storage ได้ทันทีผ่านหน้า `/admin`
-- **LINE Remote Admin Bot (AI-Powered)**: อัปเดตเว็บไซต์จากมือถือได้ทุกที่ผ่านห้องแชต LINE Official Account — พิมพ์ภาษาคนไทย/อังกฤษหรือส่งรูปภาพเข้ามา ระบบจะใช้ **Gemini AI** แปลงเป็น Draft ให้ตรวจสอบผ่าน **LINE Flex Message Card**, พิมพ์แก้ไขซ้ำในแชตได้ และกดปุ่มยืนยันเพื่อบันทึกลงฐานข้อมูลพร้อมสั่งอัปเดตแคชหน้าเว็บจริงทันที
+**Promptfolio** พัฒนาขึ้นเพื่อเป็นแพลตฟอร์มพอร์ตโฟลิโอและระบบจัดการเนื้อหาครบวงจร 5 บทบาท:
+- **Client-Ready Portfolio & Dynamic Resume**: หน้าแนะนำตัว บริการที่รับพัฒนา ขั้นตอนการทำงาน ผลงานจริงแบบ Markdown Case Study และหน้า `/resume` ที่ดึงข้อมูลสดจากฐานข้อมูลพร้อมพิมพ์เป็น PDF A4 ได้ทันที
+- **Public AI Portfolio Assistant (Read-Only + LINE Lead Push)**: แชตบอทผู้ช่วย AI หน้าเว็บที่ตอบคำถามผู้เข้าชมจากข้อมูลจริงใน DB และเก็บข้อมูลบรีฟงานส่งแจ้งเตือนเป็น **Flex Card** เข้า LINE เจ้าของเว็บทันที
+- **Self-Hosted Web Admin Panel (`/admin`)**: จัดการ Projects, Blocks, Profile, Skills, Experience และ Gallery Photos ในธีม Warm Minimal Beige ที่เข้าชุดกับหน้าเว็บหลัก
+- **LINE Remote Admin Bot (Full CMS v2)**: ควบคุมและแก้ไขข้อมูลได้ครบทั้ง 6 ตารางจากแชต LINE (สร้าง/แก้ไข/ลบ, ก่อน→หลัง Diff Card, Interactive Carousels, Edit Focus Mode, GitHub URL → Auto Case Study และอัปโหลดรูปพร้อม Gemini Vision)
+- **Ambient Web Audio Experience**: เครื่องเล่นเพลงพื้นหลังธีม **Reborn Dying Will Sky Flame** ที่สังเคราะห์เสียงสดด้วย Web Audio API + Stereo Hall Reverb สลับโหมด `Melody` และ `Lo-Fi` ได้โดยไม่ต้องโหลดไฟล์เสียง
 
 ---
 
-## 2. ฟีเจอร์หลัก (Key Features)
+## 2. อัปเดตฟีเจอร์ล่าสุด (What's New)
+
+| หมวดหมู่ | สิ่งที่พัฒนาเพิ่ม |
+|---|---|
+| **Admin UI Redesign & Auth Hardening** | ออกแบบหน้า `/admin/*` ใหม่ทั้งหมดให้เข้ากับธีม Warm Minimal Beige (`AdminUI.tsx`, `admin-styles.ts`), ป้องกัน error `ECONNREFUSED` / JSON parsing บน `/api/auth/login` และ `LoginForm.tsx` พร้อมบันทึกคู่มือป้องกันปัญหาซ้ำใน [`docs/incident-report.md`](docs/incident-report.md) |
+| **5 Custom 3D ASCII Holograms** | เปลี่ยนจากรูปทรงเรขาคณิตเดิมเป็นโมเดล 3 มิติ 7,200 จุดที่ออกแบบเฉพาะ 5 แบบ: **Reborn (Tsuna Hyper Dying Will — ค่าเริ่มต้น)**, **Naruto + Rasengan**, **Manchester United**, **Philadelphia Eagles** และ **D&D Dragon & D20** |
+| **LINE Bot Full CMS v2** | อัปเกรดให้จัดการได้ครบทุกตาราง (**Projects, Blocks, Profile, Skills, Experience, Photos**), แสดง **Before → After Diff Flex Card**, **Interactive Carousels** (`/projects`, `/blocks`, `/photos`, `/about`), **Edit Focus Mode** และปุ่มลัดบนการ์ด |
+| **GitHub URL → Auto Case Study** | ส่งลิงก์ GitHub Repo เข้า LINE → บอทดึงข้อมูล Repo, ภาษา, Topics และ README อัตโนมัติ (`src/lib/line/github.ts`) แล้วสร้าง Case Study แบบ Markdown พร้อมแสดงผลสวยงามบนหน้า `/projects/[id]` (`MarkdownArticle.tsx`) |
+| **Public AI Portfolio Assistant** | วิดเจ็ตแชต AI มุมล่างขวา (`PortfolioAssistant.tsx` + `/api/assistant`) แบบ **Strictly Read-Only** พร้อมระบบ **Lead Capture** ส่งบรีฟลูกค้าเข้า LINE เจ้าของเว็บ และป้องกันสแปมด้วย Dual Per-IP Rate Limiter |
+| **Dynamic Printable `/resume`** | หน้า Resume อัปเดตอัตโนมัติจาก DB เดียวกัน พร้อมแถบเครื่องมือ `ResumeToolbar.tsx` และ Print CSS ระดับ A4 (`@media print`) |
+| **AI Resilience & 4-Layer Token Saving** | ระบบ Multi-Model Fallback 7 โมเดล (`src/lib/gemini.ts`) รองรับทั้ง **429 Quota** และ **503 High Demand**, ปิด/ลด Hidden Thinking Tokens, Dynamic Context Scoping, Zero-LLM Fast-Path + FAQ Cache 10 นาที, History Cap + Output Cap และย่อรูป 512px ด้วย `sharp` ก่อนส่ง Vision |
+| **Reborn Sky Flame BGM Player** | ตัวเล่นเพลงพื้นหลังมุมล่างซ้าย (`RebornMusicPlayer.tsx` + `reborn-lofi-engine.ts`) สังเคราะห์เสียงสดด้วย Web Audio API + Stereo Hall Reverb มี 2 โหมด (**Melody · Felt Piano & Music Box 106 BPM** / **Lo-Fi · Cozy Rhodes 82 BPM**), แถบปรับเสียง, Mute, และอนิเมชั่นวงแหวนวองโกเล่ + เปลวไฟดับเครื่องชนเต้นตามเสียงจริง |
+
+---
+
+## 3. ฟีเจอร์หลักทั้งหมด (Key Features)
 
 ### ฝั่งหน้าเว็บสาธารณะ (Public Showcase)
-- **Interactive 3D ASCII Art Engine**: โมเดล 3 มิติที่สร้างจากตัวอักษร ASCII วิ่งไหลต่อเนื่องบน HTML5 Canvas ระดับ 60 FPS โต้ตอบกับเมาส์ได้ (วางเมาส์สร้างคลื่น, ลากหมุนพร้อมแรงเฉื่อย, คลิกปล่อย ripple) และ morph เปลี่ยนรูปทรง 3 มิติได้ 4 แบบ (`Torus Knot`, `Globe`, `Tesseract 4D`, `Code Helix`)
-- **Auto Language Switcher (TH ↔ EN)**: ตรวจจับภาษาอัตโนมัติจากเบราว์เซอร์ของผู้เข้าชม (`navigator.languages`) ในการเข้าครั้งแรก พร้อมปุ่มสลับ `TH | EN` บน Navbar ที่บันทึกค่าไว้ใน `localStorage` และปรับรูปแบบวันที่อัตโนมัติ
-- **Projects Search & Multi-Filter**: ค้นหาโปรเจกต์ กรองตามสถานะ และกรองตาม Tech Stack แบบ real-time พร้อมแอนิเมชัน layout transition
-- **Cinematic Photo Slideshow & Lightbox Gallery**: สไลด์โชว์ 3D Coverflow บนหน้าแรก (lazy-load ด้านล่างหน้าจอ) และแกลเลอรีบนหน้า About ที่คลิกขยายดูเต็มจอและกดปุ่มลูกศร/`ESC` ได้
-- **SEO & Social Sharing Ready**: สร้าง `opengraph-image.tsx` สำหรับการ์ดพรีวิวสวยๆ เวลาส่งลิงก์ทาง LINE / LinkedIn / X พร้อม `sitemap.xml`, `robots.txt` และ `generateMetadata` รายโปรเจกต์
+- **Interactive 3D ASCII Hologram Engine (7,200 Points · 60 FPS)**: วางเมาส์สร้างคลื่น, ลากหมุนพร้อมแรงเฉื่อย, คลิกปล่อย ripple และ morph สลับได้ 5 แบบ (**Reborn**, **Naruto Rasengan**, **Man Utd**, **Eagles**, **D&D**) โดยตั้ง **Reborn** เป็นค่าเริ่มต้น
+- **Auto Language Switcher (TH ↔ EN)**: ตรวจจับภาษาอัตโนมัติจากเบราว์เซอร์ (`navigator.languages`) ในการเข้าครั้งแรก พร้อมปุ่มสลับ `TH | EN` บน Navbar ที่บันทึกค่าไว้ใน `localStorage`
+- **Projects Showcase & Markdown Case Studies**: ค้นหาโปรเจกต์ กรองตามสถานะและ Tech Stack แบบ real-time และเปิดอ่านบทความ Case Study แบบ Markdown (`MarkdownArticle.tsx`) ในหน้า `/projects/[id]`
+- **Dynamic Printable Resume (`/resume`)**: ดึง Profile, Skills, Experience และ Featured Projects สดจาก DB พร้อมปุ่มพิมพ์/บันทึก PDF A4
+- **Public AI Portfolio Assistant (มุมล่างขวา)**: ตอบคำถามผู้เข้าชม 2 ภาษา, มี Quick Prompts (ตอบทันที 0 โทเค่น) และส่ง Lead Brief เข้า LINE เจ้าของเว็บอัตโนมัติเมื่อลูกค้าให้ข้อมูลครบ
+- **Reborn Sky Flame BGM Player (มุมล่างซ้าย)**: เล่นเพลงพื้นหลังต่อเนื่องข้ามหน้าเว็บได้โดยไม่สะดุด ปรับระดับเสียง 0–100%, ปิดเสียง, และสลับระหว่างโหมด `Melody` (เปียโน + กล่องดนตรี) กับ `Lo-Fi` (Rhodes + กลองนุ่มๆ) พร้อมอนิเมชั่นเปลวไฟ + Equalizer 12 แถว
+- **Cinematic Photo Slideshow & Lightbox Gallery**: สไลด์โชว์ 3D Coverflow บนหน้าแรก และแกลเลอรีพร้อม Lightbox เต็มจอบนหน้า About
+- **SEO & Social Sharing Ready**: Dynamic `opengraph-image.tsx`, `sitemap.xml`, `robots.txt` และ `generateMetadata` รายโปรเจกต์
 
 ### ฝั่งหลังบ้านผ่านเว็บ (Web Admin Panel `/admin`)
-- **Authentication & Security**: เข้าสู่ระบบด้วย `bcryptjs` + JWT (`jose`) เก็บใน `httpOnly` cookie ป้องกันสองชั้นทั้งใน `src/proxy.ts` (Next.js 16 Proxy) และ `requireAdmin()` ในทุก mutation Server Action
+- **Warm Minimal Admin Design System**: ออกแบบร่วมกับชุดคอมโพเนนต์กลาง [`src/components/AdminUI.tsx`](src/components/AdminUI.tsx) และ [`src/lib/admin-styles.ts`](src/lib/admin-styles.ts) ใช้ `m` จาก `framer-motion` ภายใต้ `<LazyMotion>`
+- **Authentication & Security**: `bcryptjs` + JWT (`jose`) เก็บใน `httpOnly` cookie ป้องกันสองชั้นใน `src/proxy.ts` และ `requireAdmin()` ในทุก mutation Server Action พร้อมจัดการ Error ของ `/api/auth/login` อย่างปลอดภัย
 - **First-Time Setup (`/PKSign`)**: หน้าสร้างบัญชี Admin ครั้งแรกที่จะปิดตัวเองอัตโนมัติทันทีหลังสร้างบัญชีสำเร็จ
-- **Full CRUD + Instant Cache Invalidation**:
-  - `/admin/projects` — จัดการโปรเจกต์, สถานะ, Featured และลิงก์
-  - `/admin/blocks` — จัดการบันทึกความคิดพร้อม Live Preview
-  - `/admin/about` — แก้ไข Profile, Skills, Experience และอัปโหลดรูปเข้า **Supabase Storage** (รองรับการอ่าน EXIF GPS เพื่อช่วยตั้ง caption และลบไฟล์จาก Storage อัตโนมัติเมื่อลบรูป)
+- **Full CRUD + Instant Cache Invalidation**: `/admin` (Overview), `/admin/projects`, `/admin/blocks`, `/admin/about` (Profile, Skills, Experience, Supabase Photo Upload + EXIF)
 
-### ฝั่งควบคุมผ่านแชต LINE (LINE Remote Admin Bot)
-- **Natural Language CMS Commands (TH / EN)**: สั่งงานด้วยภาษาธรรมชาติ เช่น จดโน้ต (Block), เพิ่มโปรเจกต์ใหม่, อัปเดตสถานะ/ลิงก์/แท็กของโปรเจกต์ที่มีอยู่ หรือขอดูรายการโปรเจกต์และโน้ตล่าสุด
-- **Human-in-the-Loop Confirmation (Flex Card)**: AI จะไม่เขียนลงฐานข้อมูลจริงโดยพลการ แต่จะสร้าง Draft เก็บไว้ในตาราง `LinePendingAction` (อายุ 30 นาที) แล้วส่ง **Flex Message Card** ธีม Warm Minimal ให้เจ้าของเว็บตรวจเช็กก่อนกดยืนยัน
-- **Conversational Draft Editing**: ก่อนกดยืนยัน สามารถพิมพ์แก้ Draft ที่ค้างอยู่ได้ต่อเนื่องในแชต เช่น *"แก้หัวข้อเป็น ..."*, *"เพิ่มแท็ก Tailwind"*, *"เปลี่ยนแคปชันเป็น Shibuya · Japan"* ระบบจะอัปเดต Draft เดิมและส่งการ์ดใหม่พร้อมต่ออายุให้ 30 นาที
-- **Smart Photo Upload Pipeline**: ส่งรูปเข้าแชต LINE ได้ทันที — ระบบจะดาวน์โหลดรูปจาก LINE Content API, อ่าน EXIF (วันที่/พิกัด GPS), อัปโหลดพักไว้ใน Supabase Storage, ให้ **Gemini Vision** ช่วยคิด `Caption` และ `Alt Text` แล้วส่งการ์ดพรีวิวรูปให้เลือกได้ว่าจะ **เผยแพร่ลง Gallery** หรือ **เผยแพร่ + ใส่ Slideshow หน้าแรก** (และลบไฟล์ขยะออกจาก Storage อัตโนมัติหากกดยกเลิกหรือปล่อยหมดอายุ)
-- **Instant Live Publishing**: เมื่อกดปุ่มยืนยันใน LINE ระบบจะบันทึกข้อมูลลง PostgreSQL พร้อมเรียก `revalidateTag(..., { expire: 0 })` + `revalidatePath(...)` และส่งลิงก์หน้าเว็บจริงกลับมาในแชตทันที
+### ฝั่งควบคุมผ่านแชต LINE (LINE Remote Admin Bot — Full CMS v2)
+- **Full CRUD ครบทั้ง 6 ตาราง**: สร้าง, แก้ไขแบบบางส่วน (Smart Patch ไม่ทับข้อมูลเดิม), และลบข้อมูล Projects, Blocks, Profile, Skills, Experience และ Photos
+- **Before → After Diff Flex Cards**: เมื่อสั่งแก้ไขข้อมูลเดิม บอทจะเปรียบเทียบค่าเดิมกับค่าใหม่บน Flex Card ให้ตรวจก่อนกดยืนยัน
+- **Interactive Carousels & Edit Focus Mode**: พิมพ์ `/projects`, `/blocks`, `/photos` หรือ `/about` เพื่อเปิดการ์ดแบบ Carousel พร้อมปุ่มกด **เข้าโหมดแก้ไข (Edit Focus)**, **สลับ Featured / Slideshow** และ **ลบรายการ** ได้ทันทีโดยไม่ต้องจำ ID
+- **GitHub URL → Auto Case Study**: ส่งลิงก์ `https://github.com/owner/repo` เข้า LINE เพื่อดึงข้อมูลและสร้าง Case Study ภาษาสวยพร้อมแท็กและลิงก์อัตโนมัติ
+- **Smart Photo Upload + Vision Downscaling**: ย่อรูปเป็น `512×512` JPEG เฉพาะตอนส่งให้ Gemini Vision เพื่อประหยัดโทเค่น ขณะที่รูปจริงที่อัปโหลดขึ้น Supabase Storage ยังคงความละเอียดเต็ม
 
 ---
 
-## 3. Tech Stack
+## 4. Tech Stack
 
 | Layer | Technology | Version | บทบาทหน้าที่ |
 |---|---|---|---|
 | **Framework** | Next.js (App Router + Turbopack) | `16.2.4` | SSR/ISR, Server Actions, Route Handlers, Proxy, Image & OG Generation |
 | **UI Runtime** | React / React DOM | `19.2.4` | Server Components + Client interactivity |
 | **Language** | TypeScript | `5.x` | Strict type safety ตลอดโปรเจกต์ |
-| **Styling** | Tailwind CSS | `4.x` | Warm minimal beige design system |
-| **Animation** | Framer Motion (`LazyMotion`) | `12.38.0` | Async-loaded GPU-composited motion & layout transitions |
-| **3D Visuals** | Custom HTML5 2D Canvas Engine | Native | 4,800-point Z-buffered 3D ASCII projection at 60 FPS |
-| **AI & Structured Output** | Vercel AI SDK (`ai` + `@ai-sdk/google`) + `zod` | `7.1` / `4.0` / `4.6` | แปลงคำสั่งภาษาธรรมชาติ & วิเคราะห์รูปภาพด้วย Google Gemini (`gemini-3.5-flash-lite`) แบบ type-safe |
-| **Bot Channel** | LINE Messaging API | v2 | Webhook, HMAC-SHA256 verification, Loading Animation, Flex Messages, Postback, Content API |
-| **ORM** | Prisma + `@prisma/adapter-pg` | `7.8.0` | Type-safe PostgreSQL client & schema management |
-| **Database** | PostgreSQL (Supabase) | — | Managed relational database + connection pooling (`pg`) |
-| **Storage** | Supabase Storage | — | Public bucket (`gallery`) สำหรับเก็บรูปภาพจากทั้ง Web Admin และ LINE Bot |
+| **Styling** | Tailwind CSS | `4.x` | Warm Minimal Beige design system + A4 Print CSS |
+| **Animation** | Framer Motion (`LazyMotion` + `m`) | `12.38.0` | Async-loaded GPU-composited motion & layout transitions |
+| **3D Visuals** | Custom HTML5 2D Canvas Engine | Native | 7,200-point Z-buffered 3D ASCII projection at 60 FPS (5 Holograms) |
+| **Audio Engine** | Web Audio API (`ConvolverNode`, `AnalyserNode`) | Native | Additive Felt Piano, Music Box & Cozy Rhodes Lo-Fi Synth + Live Equalizer |
+| **AI & Structured Output** | Vercel AI SDK (`ai` + `@ai-sdk/google`) + `zod` | `7.1` / `4.0` / `4.6` | `Output.object` Type-Safe Gemini + 7-Model Automatic Fallback + Low-Token Thinking Config |
+| **Bot Channel** | LINE Messaging API | v2 | Webhook, HMAC-SHA256, Loading Indicator, Flex Carousels, Postback, Push API, Content API |
+| **ORM & Database** | Prisma + `@prisma/adapter-pg` + PostgreSQL | `7.8.0` | Managed PostgreSQL (Supabase) + tuned `pg.Pool` |
+| **Storage** | Supabase Storage | — | Public bucket (`gallery`) สำหรับรูปภาพจาก Web Admin & LINE Bot |
 | **Auth** | `jose` (JWT) + `bcryptjs` | `6.2` / `3.0` | Stateless signed JWT cookies + hashed passwords |
-| **Media Tools** | `exifr` + `sharp` | `7.1` | อ่าน EXIF metadata (วันที่/GPS) + optimize JPEG/WebP/AVIF |
+| **Media Tools** | `sharp` + `exifr` | `0.34` / `7.1` | ย่อภาพ 512px ก่อนส่ง Gemini Vision + อ่าน EXIF (วันที่/GPS) |
 
 ---
 
-## 4. สถาปัตยกรรมระบบ (Architecture & Data Flow)
+## 5. สถาปัตยกรรมระบบ (Architecture & Data Flow)
 
 ```text
-  ┌──────────────────────────────┐         ┌────────────────────────────────────────────┐
-  │    Client Browser (TH/EN)    │         │           LINE Official Account            │
-  │ • LanguageProvider (TH/EN)   │         │  • พิมพ์คำสั่งภาษาไทย/อังกฤษ หรือส่งรูปภาพ    │
-  │ • LazyMotion (async domMax)  │         │  • รับ Flex Card Preview + กดปุ่ม Postback  │
-  │ • AsciiHologram3D (60 FPS)   │         └─────────────────────┬──────────────────────┘
-  └───────┬──────────────┬───────┘                               │ HTTPS Webhook (POST)
-          │              │                                       │ + x-line-signature
-  Public  │              │ Web Admin                             ▼
-  (ISR 5m)│              │ (Dynamic)        ┌────────────────────────────────────────────┐
-          ▼              ▼                  │     /api/line/webhook (Node.js, max 30s)   │
-  ┌──────────────┐ ┌─────────────────────┐  │  1. Verify HMAC-SHA256 (timingSafeEqual)   │
-  │ Vercel Edge  │ │ Next.js 16 Proxy    │  │  2. Check LINE_ADMIN_USER_ID allowlist     │
-  │ CDN          │ │ src/proxy.ts (JWT)  │  │  3. Show LINE Loading Indicator            │
-  └──────┬───────┘ └──────────┬──────────┘  └───────┬──────────────────────────┬─────────┘
-         │                    │                     │ Text / Image             │ Postback
-         ▼                    ▼                     ▼ (AI Draft)               ▼ (Confirm/Cancel)
-  ┌──────────────┐ ┌─────────────────────┐  ┌─────────────────────┐  ┌───────────────────┐
-  │ queries.ts   │ │ Admin Server Actions│  │ Gemini AI (AI SDK)  │  │ line/executor.ts  │
-  │ unstable_    │◄┤ requireAdmin()      │  │ • parseLineCommand  │  │ • Atomic Claim    │
-  │ cache +      │ │ updateTag +         │  │ • analyzePhoto      │  │ • Write DB        │
-  │ DB Fallback  │ │ revalidatePath      │  │   (+ EXIF + Vision) │  │ • revalidateTag   │
-  └──────┬───────┘ └──────────┬──────────┘  └──────────┬──────────┘  │   ({ expire: 0 }) │
-         │                    │                        │             │ • Cleanup Storage │
-         │                    │                        ▼             └─────────┬─────────┘
-         │                    │             ┌─────────────────────┐            │
-         │                    │             │ LinePendingAction   │◄───────────┘
-         │                    │             │ (Draft TTL 30 min)  │
-         │                    │             └──────────┬──────────┘
-         └────────────────────┴────────────────────────┴───────────────────────┐
-                                                                               ▼
-                                ┌────────────────────────────────────────────────────────┐
-                                │      Prisma 7 + @prisma/adapter-pg (pg.Pool max:5)     │
-                                │     PostgreSQL & Storage Bucket "gallery" (Supabase)   │
-                                └────────────────────────────────────────────────────────┘
+  ┌──────────────────────────────────┐         ┌────────────────────────────────────────────┐
+  │       Client Browser (TH/EN)     │         │           LINE Official Account            │
+  │ • 5x 3D ASCII Holograms (60 FPS) │         │  • พิมพ์คำสั่ง/ส่งรูป/วางลิงก์ GitHub Repo   │
+  │ • Reborn BGM Synth (Web Audio)   │         │  • รับ Flex Diff / Carousel + กด Postback   │
+  │ • Public AI Assistant Widget     │         │  • รับ Flex Card แจ้งเตือน Lead จากลูกค้า    │
+  └────┬──────────┬──────────┬───────┘         └──────────────┬───────────────▲─────────────┘
+       │          │          │                                │ Webhook POST  │ Push API
+Public │   Chat   │   Admin  │                                ▼               │ (Lead)
+(ISR)  │  (R/O)   │ (Dynamic)│                 ┌──────────────────────────────┴─────────────┐
+       ▼          ▼          ▼                 │      /api/line/webhook (Node.js, 30s)      │
+┌──────────┐ ┌──────────┐ ┌──────────────┐     │ • Verify HMAC-SHA256 + Admin Allowlist     │
+│ Edge CDN │ │/api/     │ │ Next.js 16   │     │ • Fast-Path Commands (/projects /blocks..) │
+│ (ISR 5m) │ │assistant │ │ src/proxy.ts │     └──────────┬──────────────────────┬──────────┘
+└────┬─────┘ │(Rate Lim)│ └──────┬───────┘                │ AI / GitHub / Photo  │ Postback
+     │       │(FAQ Cache│        │                        ▼                      ▼
+     │       │ 0-LLM)   │        │             ┌─────────────────────┐ ┌────────────────────┐
+     │       └────┬─────┘        │             │ src/lib/gemini.ts   │ │ line/executor.ts   │
+     │            │ Read-Only    │             │ • 7-Model Fallback  │ │ • Atomic Claim     │
+     │            │ (NO Prisma)  │             │   (429 + 503)       │ │ • Full CRUD (6 tbl)│
+     ▼            ▼              ▼             │ • Thinking=0/min    │ │ • revalidateTag    │
+┌────────────────────┐  ┌──────────────────┐   │ • Scoped DB Context │ │   ({ expire: 0 })  │
+│  src/lib/queries   │  │ Admin Server     │   │ • sharp 512px Vision│ │ • Cleanup Storage  │
+│  unstable_cache +  │◄─┤ Actions +        │   └──────────┬──────────┘ └─────────┬──────────┘
+│  DB Fallback       │  │ requireAdmin()   │              ▼                      │
+└─────────┬──────────┘  └────────┬─────────┘   ┌─────────────────────┐           │
+          │                      │             │ LinePendingAction   │◄──────────┘
+          │                      │             │ (Draft / Edit Focus)│
+          └──────────────────────┴─────────────┴──────────┬──────────┘
+                                                          ▼
+                          ┌────────────────────────────────────────────────────────┐
+                          │      Prisma 7 + @prisma/adapter-pg (pg.Pool max:5)     │
+                          │     PostgreSQL & Storage Bucket "gallery" (Supabase)   │
+                          └────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 5. โครงสร้างไฟล์ (Project Structure)
+## 6. โครงสร้างไฟล์ (Project Structure)
 
 ```text
 Promptfolio-Line-Admin/
-├── .env.example                     # เทมเพลต Environment Variables ครบทุกส่วน (DB, Auth, LINE, Gemini)
+├── .env.example                       # เทมเพลต Environment Variables ครบทุกส่วน
+├── AGENTS.md                          # กฎ Guardrails สำหรับ AI Agent ในโปรเจกต์
+├── docs/
+│   ├── incident-report.md             # บันทึกเหตุการณ์ Error & แนวทางป้องกัน (Login/DB/JSON)
+│   └── ...
 ├── prisma/
-│   ├── schema.prisma                # 8 Models (รวม LinePendingAction) + @@index สำหรับ query ที่ใช้บ่อย
-│   └── seed.ts                      # ข้อมูลเริ่มต้นสำหรับ dev/testing
-├── public/
-│   └── me/                          # รูปภาพ local ที่บีบอัดด้วย sharp แล้ว
+│   ├── schema.prisma                  # 8 Models (รวม LinePendingAction) + @@index
+│   └── seed.ts                        # ข้อมูลเริ่มต้นสำหรับ dev/testing
 ├── scripts/
-│   └── create-admin.ts              # CLI script สร้าง/รีเซ็ตบัญชี Admin
-├── docs/                            # เอกสารเสริมเดิม (auth.md, docHere.md)
-├── next.config.ts                   # AVIF/WebP, optimizePackageImports, bodySizeLimit, remotePatterns
-├── prisma.config.ts                 # Prisma 7 datasource & seed config (โหลด .env.local / .env)
+│   └── create-admin.ts                # CLI script สร้าง/รีเซ็ตบัญชี Admin
+├── next.config.ts                     # AVIF/WebP, optimizePackageImports, bodySizeLimit, remotePatterns
+├── prisma.config.ts                   # Prisma 7 datasource & seed config
 └── src/
-    ├── proxy.ts                     # Next.js 16 Proxy (แทน middleware) ป้องกัน /admin/*
+    ├── proxy.ts                       # Next.js 16 Proxy ป้องกัน /admin/*
     ├── lib/
-    │   ├── db.ts                    # Prisma 7 singleton + tuned pg.Pool (max: 5)
-    │   ├── queries.ts               # Cached public queries (CACHE_TAGS) + graceful DB fallback
-    │   ├── auth.ts                  # verifyAdminLogin() + requireAdmin() guard
-    │   ├── session.ts               # JWT signSession() / verifySession() ด้วย jose
-    │   ├── i18n.ts                  # พจนานุกรมภาษา TH / EN แบบ Type-safe
-    │   ├── projects.ts              # ProjectStatus type & status badge config
-    │   ├── profile-defaults.ts      # ค่า fallback ของ Profile
-    │   ├── admin-styles.ts          # Shared Tailwind classes สำหรับ Admin UI
-    │   └── line/                    # ── ระบบ LINE Remote Admin ──
-    │       ├── types.ts             # Type definitions สำหรับ Webhook, Draft payloads, Flex messages
-    │       ├── client.ts            # LINE API client (HMAC verify, allowlist, loading, reply, download)
-    │       ├── ai.ts                # Gemini AI (Structured Intent Parser & Multimodal Photo Analyzer)
-    │       ├── executor.ts          # Pending Draft CRUD, EXIF, Supabase Upload/Cleanup, Atomic Confirm
-    │       └── flex.ts              # LINE Flex Message Builder (Warm Minimal theme) + List/Help templates
+    │   ├── db.ts                      # Prisma 7 singleton + tuned pg.Pool (max: 5)
+    │   ├── queries.ts                 # Cached public queries (CACHE_TAGS) + graceful DB fallback
+    │   ├── gemini.ts                  # 7-Model Gemini Fallback (429 + 503) + Thinking Config
+    │   ├── reborn-lofi-engine.ts      # Web Audio API Felt Piano/Music-Box & Cozy Lo-Fi Synth + Stereo Reverb
+    │   ├── auth.ts / session.ts       # bcrypt + JWT (jose) + requireAdmin()
+    │   ├── i18n.ts                    # พจนานุกรมภาษา TH / EN แบบ Type-safe
+    │   ├── projects.ts                # ProjectStatus type & status badge config
+    │   ├── profile-defaults.ts        # ค่า fallback ของ Profile
+    │   ├── admin-styles.ts            # Shared Warm Minimal Tailwind tokens สำหรับ Admin UI
+    │   ├── holograms/                 # ── 5 Custom 7,200-pt 3D ASCII Holograms ──
+    │   │   ├── types.ts
+    │   │   ├── reborn.ts              # Default: Tsuna Hyper Dying Will
+    │   │   ├── naruto.ts              # Naruto + Rasengan
+    │   │   ├── manutd.ts              # Manchester United Crest
+    │   │   ├── eagles.ts              # Philadelphia Eagles Emblem
+    │   │   └── dnd.ts                 # D&D Dragon & D20
+    │   └── line/                      # ── LINE Remote Admin (Full CMS v2) ──
+    │       ├── types.ts               # Webhook, Full CRUD Draft, Diff & Edit Focus types
+    │       ├── client.ts              # HMAC verify, allowlist, loading, reply, pushToLineAdmins, download
+    │       ├── ai.ts                  # Dynamic Context Scoping, Zero-LLM Fast-Path, Output.object, Vision sharp resize
+    │       ├── github.ts              # GitHub REST API Repo + README Fetcher สำหรับ Auto Case Study
+    │       ├── executor.ts            # Pending Draft / Edit Focus, EXIF, Supabase Upload/Cleanup, Atomic CRUD
+    │       └── flex.ts                # Warm Minimal Flex Cards (Diff, Carousels, Lead Inquiry, Help) + safeText
     ├── components/
-    │   ├── AsciiHologram3D.tsx      # 3D ASCII Canvas Engine (4 morphable shapes)
-    │   ├── LanguageProvider.tsx     # Auto-detect & persist TH/EN context
-    │   ├── T.tsx                    # <T k="..." /> & <LocalizedDate /> สำหรับ RSC
-    │   ├── MotionProvider.tsx       # Async <LazyMotion> + <MotionConfig>
-    │   ├── motion-features.ts       # Lazy-loaded domMax features chunk
-    │   ├── DynamicPhotoSlideshow.tsx# next/dynamic wrapper สำหรับสไลด์โชว์ด้านล่าง
-    │   ├── Navbar.tsx               # Navigation bar + TH|EN toggle + /api/auth/me
-    │   ├── Footer.tsx               # Footer (ซ่อนอัตโนมัติใน /admin)
-    │   ├── ScrollProgress.tsx       # แถบ reading progress ด้านบน
-    │   ├── SpotlightCard.tsx        # การ์ดแสงตามเมาส์แบบ 0 React re-renders (CSS vars)
-    │   ├── KineticRole.tsx          # แอนิเมชันสลับบทบาทความเชี่ยวชาญ
-    │   ├── ProjectCard.tsx          # การ์ดโปรเจกต์รองรับ TH/EN
-    │   ├── ProjectsShowcase.tsx     # Search + Status/Tag Filter + Animated Grid
-    │   ├── BlocksBrowser.tsx        # Tag Filter + Notes Grid
-    │   ├── PhotoSlideshow.tsx       # 3D Coverflow Carousel
-    │   ├── PhotoGallery.tsx         # Masonry Grid + Full-Screen Lightbox Modal
-    │   ├── FadeUp.tsx / StaggerGrid.tsx / CountUp.tsx
-    │   └── AdminNavbar.tsx          # แถบนำทางเฉพาะฝั่ง Admin
+    │   ├── AsciiHologram3D.tsx        # 3D ASCII Canvas Engine (5 morphable holograms)
+    │   ├── PortfolioAssistant.tsx     # Public AI Portfolio Assistant Drawer (มุมล่างขวา)
+    │   ├── RebornMusicPlayer.tsx      # Reborn Dying Will Sky Flame BGM Player (มุมล่างซ้าย)
+    │   ├── MarkdownArticle.tsx        # Markdown Case Study Renderer สำหรับหน้าโปรเจกต์
+    │   ├── AdminUI.tsx / AdminNavbar.tsx # Warm Minimal Admin UI Components
+    │   ├── LanguageProvider.tsx / T.tsx
+    │   ├── MotionProvider.tsx / motion-features.ts
+    │   ├── Navbar.tsx / Footer.tsx / ScrollProgress.tsx
+    │   ├── DynamicPhotoSlideshow.tsx / PhotoSlideshow.tsx / PhotoGallery.tsx
+    │   ├── ProjectsShowcase.tsx / ProjectCard.tsx / BlocksBrowser.tsx
+    │   └── SpotlightCard.tsx / KineticRole.tsx / FadeUp.tsx / StaggerGrid.tsx / CountUp.tsx
     └── app/
-        ├── layout.tsx               # Static-friendly RootLayout + Metadata + Providers
-        ├── globals.css              # Warm beige tokens, dot-grid, GPU marquee
-        ├── page.tsx                 # หน้าแรก (ISR 5m)
-        ├── opengraph-image.tsx      # Dynamic 1200x630 OpenGraph Card
-        ├── apple-icon.tsx / icon.svg
-        ├── sitemap.ts / robots.ts   # Dynamic SEO sitemap & crawler rules
-        ├── projects/
-        │   ├── page.tsx             # รวมโปรเจกต์ทั้งหมด (ISR 5m)
-        │   └── [id]/page.tsx        # รายละเอียดโปรเจกต์ + generateMetadata (ISR 5m)
-        ├── about/page.tsx           # ประวัติ ประสบการณ์ ทักษะ แกลเลอรี (ISR 5m)
-        ├── blocks/page.tsx          # บันทึกและโน้ต (ISR 5m)
-        ├── login/                   # หน้าเข้าสู่ระบบ Admin
-        ├── PKSign/                  # ตั้งค่า Admin ครั้งแรก (force-dynamic)
+        ├── layout.tsx                 # RootLayout + Metadata + Providers + Assistant + Reborn BGM
+        ├── globals.css                # Warm beige tokens, Flame keyframes, A4 @media print
+        ├── page.tsx                   # หน้าแรก (ISR 5m)
+        ├── opengraph-image.tsx / apple-icon.tsx / icon.svg / sitemap.ts / robots.ts
+        ├── projects/ (page.tsx, [id]/page.tsx)
+        ├── about/page.tsx             # ประวัติ, Timeline, Skills, Lightbox Gallery
+        ├── blocks/page.tsx            # โน้ตและบันทึกความรู้
+        ├── resume/ (page.tsx, ResumeToolbar.tsx) # Dynamic Printable Resume (ISR 5m)
+        ├── login/ (page.tsx, LoginForm.tsx, actions.ts)
+        ├── PKSign/ (page.tsx, RegisterForm.tsx, actions.ts)
         ├── api/
-        │   ├── auth/
-        │   │   ├── login/route.ts   # POST: ตรวจรหัสผ่านและตั้ง httpOnly JWT cookie
-        │   │   ├── logout/route.ts  # POST: ลบ session cookie
-        │   │   └── me/route.ts      # GET: คืนสถานะ user ให้ Navbar
-        │   └── line/
-        │       └── webhook/route.ts # GET (Health Check) + POST (LINE Messaging API Webhook)
-        └── admin/                   # Web Admin Dashboard (force-dynamic, light stone theme)
+        │   ├── assistant/route.ts     # POST: Read-Only Public AI Assistant + FAQ Cache + LINE Lead Push
+        │   ├── auth/ (login, logout, me)
+        │   └── line/webhook/route.ts  # GET (Health Probe) + POST (LINE Full CMS v2 Webhook)
+        └── admin/                     # Warm Minimal Web Admin Dashboard (force-dynamic)
             ├── layout.tsx
             ├── page.tsx + overview-client.tsx
             ├── projects/ (page.tsx, projects-client.tsx, actions.ts)
@@ -200,213 +215,119 @@ Promptfolio-Line-Admin/
 
 ---
 
-## 6. ระบบ LINE Remote Admin (AI-Powered Bot)
+## 7. ระบบ LINE Remote Admin (Full CMS v2)
 
-ระบบ LINE Remote Admin ออกแบบให้เจ้าของเว็บไซต์สามารถอัปเดตเนื้อหา Portfolio จากแอป LINE บนมือถือได้ทันทีโดยไม่ต้องเปิดคอมพิวเตอร์หรือล็อกอินเข้าหน้า `/admin` โดยยังคงความปลอดภัยสูงด้วยแนวคิด **Human-in-the-Loop (AI สร้าง Draft → คนตรวจและกดยืนยัน)**
+### 7.1 คำสั่งลัด Fast-Path (0 โทเค่น — ตอบกลับทันที)
 
-### 6.1 การทำงานแบบ Human-in-the-Loop (Draft → Edit → Confirm)
-
-1. **Receive & Authenticate**: LINE ส่ง event มาที่ `POST /api/line/webhook` → ตรวจสอบลายเซ็น `x-line-signature` ด้วย HMAC-SHA256 และเช็กว่า `source.userId` อยู่ใน `LINE_ADMIN_USER_ID`
-2. **Loading Feedback**: เรียก `POST /v2/bot/chat/loading/start` แสดงแอนิเมชันกำลังพิมพ์บนห้องแชต LINE (20 วินาทีสำหรับข้อความ / 25 วินาทีสำหรับรูปภาพ) เพื่อให้ผู้ใช้รู้ว่าระบบกำลังทำงาน
-3. **Context-Aware AI Parsing**: โหลดข้อมูลบริบทจาก DB แบบ parallel (`projects`, `recentBlocks` 10 รายการล่าสุด, และ `activePending` Draft ที่ยังไม่หมดอายุ) พร้อมวันที่ปัจจุบันตามเวลาประเทศไทย (`Asia/Bangkok`) ส่งให้ **Gemini AI** ผ่าน Vercel AI SDK (`generateText` + `Output.object`)
-4. **Stage Draft in DB**: สร้างเรคคอร์ดในตาราง `LinePendingAction` สถานะ `pending` พร้อมกำหนดเวลาหมดอายุ **30 นาที** (`PENDING_TTL_MS`)
-5. **Interactive Flex Card**: ส่ง **LINE Flex Message (Mega Bubble)** ธีมสี Warm Minimal (`#FAF9F6` / `#1C1917` / `#78716C`) แสดงรายละเอียดที่จะเผยแพร่พร้อมปุ่ม Postback:
-   - รายการข้อความ/โปรเจกต์: **`ยืนยันเผยแพร่ขึ้นเว็บ`** | **`ยกเลิก`**
-   - รายการรูปภาพ (มี Hero Image พรีวิว 4:3): **`เผยแพร่ลง Gallery`** | **`เผยแพร่ + ใส่ Slideshow`** | **`ยกเลิก`**
-6. **Refine Before Publish (Optional)**: หากอยากแก้ข้อความ แท็ก ลิงก์ หรือแคปชันก่อนยืนยัน เพียงพิมพ์บอกในแชต ระบบจะตรวจเจอ `activePending` แล้วอัปเดต Draft เดิมพร้อมส่งการ์ดใหม่และรีเซ็ตเวลา 30 นาทีให้ใหม่
-7. **Atomic Execution & Instant Live Sync**: เมื่อกดยืนยัน ระบบจะ claim สถานะแบบ atomic, บันทึกลงตารางจริง (`Block`, `Project`, `Photo`), สั่งล้างแคชหน้าเว็บด้วย `revalidateTag(..., { expire: 0 })` + `revalidatePath(...)` และตอบกลับพร้อมลิงก์หน้าเว็บจริง
-
----
-
-### 6.2 คำสั่งทั้งหมดที่รองรับ (Supported Commands & Intents)
-
-#### A. คำสั่งลัดแบบ Fast-Path (ไม่เรียก Gemini — ตอบกลับทันที 0 ค่าใช้จ่าย AI)
-
-| คำสั่ง | สิทธิ์ที่ใช้ได้ | การทำงาน |
-|---|---|---|
-| `/id`, `whoami`, `myid` | ทุกคน (ใช้ตอน Onboarding) | แสดง `LINE User ID` (`U...`) ของบัญชีที่ทักเข้ามา พร้อมบอกว่าได้รับสิทธิ์ Admin แล้วหรือยัง |
-| `/help`, `help`, `คำสั่ง` | Admin เท่านั้น | แสดงคู่มือและตัวอย่างคำสั่งทั้งหมดที่บอทรองรับ |
-
-#### B. คำสั่งภาษาธรรมชาติผ่าน Gemini AI (`LineIntentSchema` — 8 Intents)
-
-| Intent | Action / ผลลัพธ์ | ตัวอย่างข้อความที่พิมพ์ได้จริง |
-|---|---|---|
-| `create_block` | สร้าง Draft โน้ต/บทความสั้น (`Block`) ปรับสำนวนให้อ่านง่าย พร้อม Tag และเดือน/ปีอัตโนมัติ | *"จดโน้ต วันนี้ทำ LINE webhook เชื่อม Gemini เสร็จแล้ว ใช้ Flex card ยืนยันก่อนเผยแพร่"* |
-| `create_project` | สร้าง Draft โปรเจกต์ใหม่ (`Project`) แยกชื่อ, คำอธิบาย, status, tags, startDate, URLs ให้ครบ | *"เพิ่มโปรเจกต์ AI Expense Tracker ใช้ Next.js, Supabase, Tailwind สถานะ planning"* |
-| `update_project` | จับคู่โปรเจกต์เดิมจาก DB ด้วย `projectId` อัปเดตเฉพาะฟิลด์ที่สั่ง (ไม่เขียนทับฟิลด์อื่น) | *"เปลี่ยนสถานะ Line Admin Bot เป็น completed แล้วตั้งเป็น featured พร้อมใส่ลิงก์ https://..."* |
-| `edit_pending_draft` | แก้ไข Draft ล่าสุดที่ยัง `pending` อยู่ (รองรับทั้ง Block, Project, Project Update และ Photo) | *"แก้หัวข้อเป็น LINE Remote CMS"*, *"เพิ่มแท็ก Zod"*, *"เปลี่ยนแคปชันเป็น Shibuya · Japan"*, *"ใส่ slideshow ด้วย"* |
-| `list_projects` | แสดงรายการโปรเจกต์ทั้งหมดพร้อมไอคอนสถานะ (`✅` / `🚧` / `📝`), ดาว `⭐` Featured และ Tech Stack | *"ดูโปรเจกต์ทั้งหมด"*, *"มีโปรเจกต์อะไรบ้าง"* |
-| `list_blocks` | แสดง Block/Note ล่าสุด 10 รายการพร้อม Tag, วันที่ และเนื้อหาย่อ | *"ดูโน้ตล่าสุด"*, *"เช็ก blocks"* |
-| `help` | แสดงคู่มือการใช้งาน | *"ทำอะไรได้บ้าง"*, *"ขอตัวอย่างคำสั่ง"* |
-| `chat` | ตอบคำถามทั่วไป หรือถามกลับเมื่อข้อมูลไม่ชัดเจน (เช่น หาโปรเจกต์ที่ต้องการอัปเดตไม่เจอ) | *"อัปเดตโปรเจกต์หน่อย"* (บอทจะถามกลับว่าหมายถึงโปรเจกต์ไหน) |
-
-> **ข้อควรรู้เรื่อง AI Safety**: ใน system prompt มีกฎห้าม AI คิด URL ขึ้นมาเอง (`Never invent URLs that the user did not provide`) และหากสั่งอัปเดตโปรเจกต์แต่ไม่ตรงกับชื่อใดใน DB ระบบจะไม่เดามั่ว แต่จะถามกลับด้วย `intent = "chat"`
-
----
-
-### 6.3 ระบบจัดการรูปภาพอัตโนมัติ (Image Pipeline)
-
-เมื่อเจ้าของเว็บส่งรูปภาพเข้ามาในห้องแชต LINE (`message.type === "image"`):
-
-```text
-ส่งรูปใน LINE
-   │
-   ├─► 1. downloadLineContent(messageId) จาก api-data.line.me
-   ├─► 2. ทำงานพร้อมกัน (Promise.all):
-   │       • extractExifHint(buffer) — ดึงวันที่ถ่าย + พิกัด GPS ด้วย exifr
-   │       • uploadLinePhotoToSupabase() — อัปโหลดพักไว้ใน bucket "gallery" (line-{timestamp}.{ext})
-   ├─► 3. analyzePhotoWithGemini(buffer, contentType, exifHint)
-   │       • Gemini Vision สร้าง editorial caption (2-6 คำ) + descriptive English alt text
-   │       • หากเรียก AI ไม่สำเร็จ มี fallback เป็น EXIF hint หรือ "Captured on Mobile"
-   ├─► 4. บันทึก LinePendingAction (type: "create_photo") + ส่ง Flex Card พร้อมรูปพรีวิว 4:3
-   │
-   ├─► [กดยืนยัน Gallery / Slideshow] ──► db.photo.create() + revalidateTag("photos", "about")
-   └─► [กดยกเลิก หรือปล่อยหมดอายุ >30 นาที] ──► ลบไฟล์ line-{timestamp}.{ext} ออกจาก Supabase Storage อัตโนมัติ
-```
-
----
-
-### 6.4 ความปลอดภัยและความเสถียร (Security & Reliability)
-
-| มาตรการ | รายละเอียดการทำงานในโค้ด |
+| คำสั่ง | การทำงาน |
 |---|---|
-| **HMAC-SHA256 Signature Verification** | ตรวจ header `x-line-signature` กับ raw request body ด้วย `crypto.createHmac("sha256", secret)` และเปรียบเทียบด้วย `crypto.timingSafeEqual()` ป้องกัน Timing Attack และการปลอมแปลง Webhook (คืน `401 Invalid signature`) |
-| **Admin Allowlist Guard** | ตรวจ `LINE_ADMIN_USER_ID` (รองรับหลายคนโดยคั่นด้วยเครื่องหมายจุลภาค `,`) ครบทุกช่องทางทั้ง `text`, `image` และ `postback` |
-| **Atomic Claim (Idempotency)** | ตอนกด Confirm ใช้ `db.linePendingAction.updateMany({ where: { id, lineUserId, status: "pending" }, data: { status: "confirmed" } })` — ป้องกันการกดปุ่มซ้ำรัวๆ (double-tap) แล้วเกิดข้อมูลซ้ำในฐานข้อมูล |
-| **Error Rollback** | หากการเขียนลงตารางปลายทางล้มเหลว ระบบจะ rollback สถานะ Draft กลับเป็น `pending` อัตโนมัติเพื่อให้กดลองใหม่ได้ |
-| **Orphan Storage Cleanup** | รูปที่อัปโหลดพักไว้ใน Supabase Storage จะถูกลบออกทันทีเมื่อกดยกเลิก หรือเมื่อพยายามกดยืนยันหลังหมดอายุ 30 นาที |
-| **Serverless-Safe Execution** | Webhook ใช้ `export const runtime = "nodejs"`, `export const maxDuration = 30` และ `await Promise.allSettled(...)` ประมวลผลทุก event ให้จบก่อนคืน `200 OK` เพื่อไม่ให้ Vercel Serverless ตัดการทำงานก่อน LINE Reply API หรือ `revalidateTag` เสร็จ |
-| **Env Sanitization** | ฟังก์ชัน `cleanEnv()` ใน `client.ts` และ `ai.ts` ช่วยตัดช่องว่างและเครื่องหมาย `"` / `'` ที่อาจเผลอติดมาจากการวางค่าใน Vercel Dashboard |
-| **Safe Health Probe** | `GET /api/line/webhook` คืนเฉพาะสถานะ `boolean` ว่าตั้งค่า env ครบ 5 ตัวหรือไม่ โดยไม่เปิดเผยค่า Secret ใดๆ |
+| `/id`, `whoami`, `myid` | แสดง `LINE User ID` (`U...`) และตรวจสถานะสิทธิ์ Admin (ใช้ตอนตั้งค่า) |
+| `/help`, `help`, `คำสั่ง` | แสดง Flex Card คู่มือและตัวอย่างคำสั่งทั้งหมด |
+| `/projects`, `ดูโปรเจกต์` | เปิด **Flex Carousel โปรเจกต์ทั้งหมด** พร้อมปุ่มแก้ไข (Edit Focus), สลับ Featured และลบ |
+| `/blocks`, `ดูโน้ต` | เปิด **Flex Carousel โน้ตล่าสุด** พร้อมปุ่มแก้ไขและลบ |
+| `/photos`, `ดูรูป` | เปิด **Flex Carousel รูปภาพล่าสุด** พร้อมปุ่มแก้ไข, สลับ Slideshow และลบ |
+| `/about`, `ดูโปรไฟล์` | แสดงภาพรวม Profile, Skills และ Experience ปัจจุบัน |
+| `เพิ่มสกิล <ชื่อ> ในหมวด <หมวด>` / `ลบสกิล <ชื่อ> ออกจาก <หมวด>` | **Zero-LLM Fast-Path** — สร้าง Draft Diff Flex Card ให้กดยืนยันได้ทันทีโดยไม่เรียก Gemini (0 tokens) |
+
+### 7.2 คำสั่งภาษาธรรมชาติ Full CRUD + GitHub Auto Case Study
+
+| หมวดข้อมูล | ตัวอย่างคำสั่งที่พิมพ์ใน LINE ได้จริง |
+|---|---|
+| **GitHub Auto Case Study** | *"เพิ่มโปรเจกต์จาก https://github.com/Phonlatat/V-Rent"* — ดึงข้อมูล Repo + README มาเขียน Case Study Markdown (`Overview`, `Key Features`, `Architecture & Tech Stack`) อัตโนมัติ |
+| **Projects (CRUD)** | *"เพิ่มโปรเจกต์ AI Expense Tracker ..."*, *"เปลี่ยนสถานะ V-Rent เป็น completed แล้วเพิ่มแท็ก Redis"*, *"ลบโปรเจกต์ ..."* |
+| **Blocks / Notes (CRUD)** | *"จดโน้ต วันนี้ทำระบบ Token Saving เสร็จแล้ว"*, *"แก้โน้ตล่าสุดให้กระชับขึ้น"*, *"ลบโน้ตล่าสุด"* |
+| **Profile & Skills & Experience** | *"เปลี่ยน Bio เป็น ..."*, *"เพิ่มประสบการณ์การทำงานตำแหน่ง ..."*, *"เพิ่มสกิล Docker ในหมวด DevOps"* |
+| **Photos (Vision + EXIF)** | ส่งรูปเข้าแชต LINE → ย่อภาพ 512px ส่ง Gemini Vision สร้าง `caption` + `alt` + อัปโหลดรูปความละเอียดเต็มพักไว้ใน Supabase Storage → เลือกเผยแพร่ลง Gallery หรือ Slideshow |
+| **Edit Focus & Draft Editing** | กดปุ่ม **"แก้ไข"** บนการ์ด Carousel เพื่อเข้าโหมด Edit Focus แล้วพิมพ์สั่งแก้เฉพาะรายการนั้นได้ต่อเนื่อง หรือพิมพ์แก้ Draft ที่ค้างอยู่ก่อนกดยืนยัน |
+
+### 7.3 ความปลอดภัยและความเสถียรของ LINE Webhook
+- **HMAC-SHA256 Verification** (`crypto.timingSafeEqual`) + **Admin Allowlist** (`LINE_ADMIN_USER_ID`) ครบทุก event (`text`, `image`, `postback`)
+- **Atomic Claim & Rollback**: ป้องกันการกดยืนยันซ้ำ (double-tap) และคืนสถานะ `pending` หากเขียน DB ล้มเหลว
+- **Orphan Storage Cleanup**: ลบไฟล์รูปชั่วคราวออกจาก Supabase Storage อัตโนมัติเมื่อกดยกเลิกหรือหมดอายุ 30 นาที
+- **Flex Safety (`safeText`)**: ป้องกันข้อความว่าง `""` ใน LINE Flex Message ที่ทำให้เกิด HTTP 400
 
 ---
 
-### 6.5 ขั้นตอนการตั้งค่า LINE Official Account & Webhook
+## 8. Public AI Assistant, Security & Token Optimization
 
-1. **สร้าง LINE Messaging API Channel**:
-   - เข้า [LINE Developers Console](https://developers.line.biz/console/) → สร้าง Provider และ Messaging API Channel
-   - คัดลอก **Channel secret** (แท็บ Basic settings) → ใส่ใน `LINE_CHANNEL_SECRET`
-   - กดออก **Channel access token (long-lived)** (แท็บ Messaging API) → ใส่ใน `LINE_CHANNEL_ACCESS_TOKEN`
-2. **รับ Google Gemini API Key**:
-   - เข้า [Google AI Studio](https://aistudio.google.com/apikey) → สร้าง API Key → ใส่ใน `GOOGLE_GENERATIVE_AI_API_KEY`
-   - ค่าเริ่มต้นใช้โมเดล `gemini-3.5-flash-lite` (เปลี่ยนได้ผ่าน `GEMINI_MODEL`)
-3. **Deploy ขึ้น Vercel และตรวจสอบ Health Check**:
-   - ตั้งค่า Env ทั้งหมดบน Vercel แล้ว Deploy
-   - เปิด `https://your-domain.vercel.app/api/line/webhook` ในเบราว์เซอร์ ควรได้ JSON:
-     ```json
-     {
-       "ok": true,
-       "service": "promptfolio-line-webhook",
-       "configured": {
-         "lineChannelSecret": true,
-         "lineChannelAccessToken": true,
-         "lineAdminUserId": false,
-         "geminiApiKey": true,
-         "supabaseStorage": true
-       }
-     }
-     ```
-4. **ผูก Webhook URL ใน LINE Developers Console**:
-   - ไปที่แท็บ **Messaging API** → ตั้ง **Webhook URL** เป็น `https://your-domain.vercel.app/api/line/webhook`
-   - กดปุ่ม **Verify** (ระบบรองรับ `{ events: [] }` และจะตอบ `200 OK`) และเปิดสวิตช์ **Use webhook**
-   - ปิด **Auto-reply messages** และ **Greeting messages** (แนะนำ) ใน LINE Official Account Manager เพื่อไม่ให้ข้อความตอบกลับอัตโนมัติของ LINE ตีกับบอท
-5. **ดึง `LINE_ADMIN_USER_ID` ด้วยคำสั่ง `/id`**:
-   - แอดเพื่อน LINE OA ของคุณ แล้วพิมพ์ `/id`
-   - บอทจะตอบกลับรหัส `Uxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx` ของคุณ
-   - นำค่านั้นไปใส่ใน `LINE_ADMIN_USER_ID` บน Vercel (รองรับหลายคนคั่นด้วย `,`) แล้ว Redeploy — จากนั้นลองพิมพ์ `/help` เพื่อเริ่มใช้งานได้เลย
+### 8.1 ความปลอดภัยของ Public AI Assistant (`/api/assistant`)
+- **Strictly Read-Only by Architecture**: ไฟล์ [`src/app/api/assistant/route.ts`](src/app/api/assistant/route.ts) **ไม่ได้ import `db` (Prisma) หรือ `executor.ts` เลย** อ่านข้อมูลได้เฉพาะจาก `getCached*` ใน `src/lib/queries.ts` เท่านั้น จึงไม่มีทางแก้ไข/ลบข้อมูลในฐานข้อมูลหรือเข้าถึง `AdminUser` / `LinePendingAction` ได้ แม้จะมี Prompt Injection
+- **Dual Per-IP Rate Limiter**:
+  - แชตทั่วไป: สูงสุด **20 ข้อความ / 5 นาที / IP**
+  - ส่ง Lead Notification เข้า LINE: สูงสุด **2 ครั้ง / 30 นาที / IP** (ต้องมีชื่อ, ช่องทางติดต่อ และสรุปงานครบทั้ง 3 อย่างก่อนส่ง)
+
+### 8.2 ระบบ Multi-Model Fallback 7 โมเดล ([`src/lib/gemini.ts`](src/lib/gemini.ts))
+- จัดลำดับโมเดลจาก **เสถียร + ประหยัดโทเค่นสุด → ลดหลั่นข้าม Pool อิสระ**:
+  1. `gemini-2.5-flash-lite` *(ค่าเริ่มต้น — GA เสถียร, โควตาฟรีสูง, `thinkingBudget: 0`)*
+  2. `gemini-3.5-flash-lite` *(`thinkingLevel: "minimal"`)*
+  3. `gemini-3.1-flash-lite-preview`
+  4. `gemini-2.5-flash` *(`thinkingBudget: 0`)*
+  5. `gemini-3.5-flash`
+  6. `gemini-3-flash-preview`
+  7. `gemini-3.6-flash`
+- สลับโมเดลสำรองอัตโนมัติทันที (`maxRetries: 0`) เมื่อเจอทั้ง **429 Quota/Rate Limit**, **503 High Demand / Overloaded**, และ **404 Model Not Found** และจะกลับมาเริ่มใช้ตัวแรกใหม่โดยอัตโนมัติในทุกคำขอเมื่อโควตารีเซ็ต
+
+### 8.3 ระบบประหยัดโทเค่น 4 ชั้น (4-Layer Token Saving)
+1. **Dynamic Context Scoping + README Cleaning**: บอท LINE โหลดเฉพาะตารางที่เกี่ยวกับคำสั่ง (หรือเฉพาะรายการเดียวใน Edit Focus Mode / Draft ปัจจุบัน) และตัด badges/HTML/รูปภาพออกจาก GitHub README ลด Input Tokens ลง **60–90%**
+2. **Zero-LLM Fast-Path + 10-Min FAQ Cache**:
+   - คำสั่งเพิ่ม/ลบสกิลใน LINE และ Quick Prompts / คำถามยอดฮิตใน Public Assistant ตอบทันทีจาก DB Cache (**0 tokens**)
+   - แคชคำถามเดี่ยวที่ซ้ำกันใน Public Assistant นาน 10 นาที (สูงสุด 60 รายการ)
+3. **Hidden Thinking Control + Caps + Prompt Caching Order**:
+   - ปิด/ลด hidden thinking tokens (`thinkingBudget: 0` / `thinkingLevel: "minimal"`)
+   - จำกัดประวัติแชตหน้าเว็บไว้ที่ 6 ข้อความล่าสุด (`slice(-6)`) และจำกัด `maxOutputTokens` (LINE = `900`, GitHub Case Study = `1300`, Public Assistant = `420`, Photo Vision = `160`)
+   - วาง Static System Rules / ข้อมูล Portfolio ไว้ด้านบนสุดเพื่อใช้ประโยชน์จาก **Gemini Implicit Prompt Caching**
+4. **Vision Image Downscaling (`sharp`)**: ย่อรูปที่ส่งจาก LINE เหลือสูงสุด `512×512` JPEG (quality 70) เฉพาะตอนส่งให้ Gemini Vision วิเคราะห์แคปชัน
 
 ---
 
-## 7. เจาะลึกเทคนิคสำคัญสำหรับศึกษาต่อ (Engineering Deep Dive)
+## 9. เจาะลึกเทคนิคสำคัญสำหรับศึกษาต่อ (Engineering Deep Dive)
 
-### 7.1 ปลดล็อก Static/ISR บน Vercel Edge ได้อย่างไร?
-- **ปัญหาเดิม**: การเรียก `await cookies()` ใน `RootLayout` เพื่อเช็กปุ่ม Login ทำให้ทุกหน้า Public ถูก Next.js บังคับเป็น Dynamic (`ƒ`) และต้องรัน Serverless Function ทุกครั้ง
-- **วิธีแก้**: ย้ายการเช็กสถานะ user ใน Navbar ไปเรียก `/api/auth/me` ฝั่ง client แบบเบาๆ ทำให้ `RootLayout` ไม่แตะ `cookies()` ส่งผลให้ `/`, `/projects`, `/about`, `/blocks` ถูก build เป็น **Static/ISR (`revalidate = 300`)** เสิร์ฟ HTML จาก CDN Edge ได้ทันที ส่วน `/admin/*` และ `/PKSign` ระบุ `export const dynamic = "force-dynamic"` ไว้อย่างชัดเจน
-
-### 7.2 Multi-Layer Caching + Read-Your-Own-Writes (Web Admin & LINE Bot)
-- ฝั่ง Public ใช้ `unstable_cache` ใน `src/lib/queries.ts` ผูกกับ `CACHE_TAGS` (`projects`, `blocks`, `about`, `photos`)
-- ฝั่ง **Web Admin Server Actions** เรียก `updateTag(...)` (Next.js 16 API สำหรับ Server Actions) + `revalidatePath(...)`
-- ฝั่ง **LINE Webhook Route Handler** เรียก `revalidateTag(tag, { expire: 0 })` + `revalidatePath(...)` เนื่องจาก `updateTag` ใช้ได้เฉพาะใน Server Actions จึงใช้ `revalidateTag` พร้อม `{ expire: 0 }` เพื่อให้แคชหมดอายุทันทีจาก Route Handler เช่นเดียวกัน
-- มี **Graceful DB Fallback** นอกชั้น cache: ถ้ารันเครื่องใหม่โดยยังไม่ได้ตั้ง `.env.local` หรือฐานข้อมูลล่มชั่วคราว หน้า Public จะแสดงข้อมูล fallback แทนการ crash และไม่เก็บ error ไว้ใน cache
-
-### 7.3 Structured AI Output ด้วย Vercel AI SDK + Zod
-- แทนที่จะให้ LLM ตอบเป็นข้อความดิบแล้วมานั่ง parse JSON เอง (ซึ่งพังง่าย) ระบบใช้ `generateText` คู่กับ `Output.object({ schema: LineIntentSchema })` ทำให้ผลลัพธ์จาก Gemini ถูกรับรองโครงสร้างตรงตาม Zod schema 100% ก่อนนำมาสร้าง Flex Card และเขียนลงฐานข้อมูล
-
-### 7.4 60 FPS Interactive 3D ASCII Canvas Engine (`AsciiHologram3D.tsx`)
-- แทนที่จะ render ตัวอักษรเป็น `<span>` นับพันใน DOM ซึ่งกิน CPU สูง โปรเจกต์นี้ใช้ `<canvas>` 2D + **TypedArray Z-buffer** (`Float32Array`, `Uint8Array`) ที่จองหน่วยความจำครั้งเดียวตอน resize
-- ทั้ง 4 รูปทรง (`Torus Knot`, `Globe`, `Tesseract 4D`, `Code Helix`) ใช้จำนวนจุดเท่ากันเป๊ะ (`4,800` จุด) จึงสามารถ **linear-interpolate (morph)** จุดต่อจุดได้ลื่นไหลเมื่อเปลี่ยนโหมด และโหมด Tesseract อัปเดตจุด 4D แบบ **in-place** (0 allocations/frame)
-- แบ่งตัวอักษรตามระดับแสงเงา 5 ระดับ (`BAND_CHARS`) แล้วเลื่อนตาม surface phase ทำให้ตัวอักษรวิ่งต่อเนื่องโดยไม่เสียมิติ 3D
-- หยุด animation loop อัตโนมัติด้วย `IntersectionObserver` (เมื่อเลื่อนพ้นจอ) และ `document.visibilitychange` (เมื่อสลับแท็บ)
-
-### 7.5 Defense-in-Depth Authentication
-- **Web Admin ชั้นที่ 1 (`src/proxy.ts`)**: ตรวจ JWT cookie ก่อนเข้าทุกเส้นทาง `/admin/:path*` ถ้าไม่ผ่านจะ redirect ไป `/login`
-- **Web Admin ชั้นที่ 2 (`requireAdmin()` ใน `src/lib/auth.ts`)**: ตรวจ JWT ซ้ำที่ต้นทุก mutating Server Action (`create*`, `update*`, `delete*`, `saveProfile`, `uploadPhotoFile`) ป้องกันการเรียก Server Action โดยตรงโดยไม่มี session
-- **LINE Admin (`src/lib/line/client.ts`)**: ตรวจ HMAC-SHA256 signature + `LINE_ADMIN_USER_ID` allowlist + Human-in-the-Loop Postback confirmation
-
-### 7.6 Zero-Hydration-Mismatch Auto i18n (`TH` ↔ `EN`)
-- Server render ค่าตั้งต้นเป็น `th` เพื่อ SEO และให้หน้าเป็น Static/ISR ได้เต็มที่
-- ฝั่ง Client (`LanguageProvider`) ตรวจสอบ `localStorage` ก่อน หากยังไม่เคยเลือกจะอ่าน `navigator.languages` อัตโนมัติ และ sync `document.documentElement.lang`
-- ใช้ `<T k="..." />` และ `<LocalizedDate />` เป็น client leaf เล็กๆ ทำให้ Server Components ยังคง fetch ข้อมูลบนฝั่งเซิร์ฟเวอร์ได้เต็มประสิทธิภาพ
-
-### 7.7 Bundle & Asset Optimization
-- ใช้ `<LazyMotion features={loadFeatures}>` โหลด `domMax` แบบ async หลัง first paint + ตั้ง `optimizePackageImports: ["framer-motion"]`
-- แยกโหลด `PhotoSlideshow` ด้านล่างหน้าแรกด้วย `next/dynamic`
-- `SpotlightCard` อัปเดตตำแหน่งแสงตามเมาส์ด้วย CSS custom properties (`--mx`, `--my`) ทำให้มี **0 React re-renders** ขณะขยับเมาส์
-- บีบอัดรูปต้นฉบับใน `public/me/` ด้วย `sharp` (ลดขนาดรวมจาก 6.21 MB เหลือ 2.22 MB) และเปิด `AVIF/WebP` ใน `next.config.ts`
+- **Static/ISR Unlock on Vercel Edge**: `RootLayout` ไม่แตะ `cookies()` โดยให้ `Navbar` ตรวจสถานะล็อกอินผ่าน `/api/auth/me` ทำให้ `/`, `/projects`, `/about`, `/blocks` และ `/resume` เป็น **Static/ISR (5m)** เต็มรูปแบบ
+- **Multi-Layer Caching + Read-Your-Own-Writes**: Web Admin ใช้ `updateTag(...)` (Next.js 16) ส่วน LINE Webhook Route Handler ใช้ `revalidateTag(..., { expire: 0 })` + `revalidatePath(...)` เพื่อให้หน้าเว็บจริงอัปเดตทันทีหลังบันทึก
+- **Gemini-Safe Structured Output**: ใช้ `generateText` คู่กับ `Output.object({ schema })` แทน Multi-Step `tools` ที่มักเจอ JSON Schema incompatibility บน `@ai-sdk/google`
+- **60 FPS TypedArray 3D ASCII Canvas**: ใช้ `Float32Array` / `Uint8Array` Z-buffer สำหรับจุด 7,200 จุดที่ morph ระหว่างทั้ง 5 ฮอโลแกรมได้ลื่นไหล และหยุด loop อัตโนมัติเมื่อพ้นจอ (`IntersectionObserver`) หรือสลับแท็บ
+- **Zero-Asset Studio Web Audio Synth**: สร้าง Stereo Studio Hall Impulse Response (`ConvolverNode`) และสังเคราะห์เสียง Felt Piano + Music Box / Cozy Rhodes ด้วย Pure Sine Harmonics + Stereo Panning แบบ 0 KB ไฟล์เสียง และใช้ `useSyncExternalStore` ใน React 19 เพื่อให้ SSR ตรง 100%
 
 ---
 
-## 8. โครงสร้างฐานข้อมูล (Database Schema)
+## 10. โครงสร้างฐานข้อมูล (Database Schema)
 
 กำหนดไว้ใน [`prisma/schema.prisma`](prisma/schema.prisma) (**8 Models**):
 
 | Model | หน้าที่ | Indexes |
 |---|---|---|
-| `Project` | โปรเจกต์ (title, description, longDescription, tags, status, featured, links) | `createdAt DESC`, `status`, `featured` |
-| `Block` | โน้ตและบทความสั้น (tag, date, title, body) | `createdAt DESC` |
+| `Project` | โปรเจกต์ (title, description, longDescription Markdown, tags, status, featured, links) | `createdAt DESC`, `status`, `featured` |
+| `Block` | โน้ตและบันทึกความรู้ (tag, date, title, body) | `createdAt DESC` |
 | `Profile` | ข้อมูลส่วนตัวแบบ singleton (`id = "singleton"`) | PK |
 | `SkillGroup` | หมวดหมู่ทักษะและรายการทักษะ (`items: String[]`) | PK |
 | `Experience` | ประวัติการทำงานเรียงตาม `order` | `order` |
 | `Photo` | รูปภาพ Gallery & Slideshow (`inSlideshow`, `order`) | `(inSlideshow, order)`, `order` |
 | `AdminUser` | บัญชีผู้ดูแลระบบฝั่งเว็บ (`username` unique, `passwordHash` bcrypt) | `username` |
-| `LinePendingAction` | เก็บ Draft ชั่วคราวจาก LINE Bot ก่อนกดยืนยัน (TTL 30 นาที) | `(lineUserId, status, createdAt DESC)`, `expiresAt` |
-
-### รายละเอียดตาราง `LinePendingAction`
-
-| Field | Type | คำอธิบาย |
-|---|---|---|
-| `id` | `String` (`cuid`) | Primary key (ส่งแนบไปกับปุ่ม Postback `action=confirm&id=...`) |
-| `lineUserId` | `String` | เจ้าของ Draft (ป้องกันผู้ใช้คนอื่นกดยืนยันข้ามบัญชี) |
-| `actionType` | `String` | ประเภทงาน: `create_block`, `create_project`, `update_project`, `create_photo` |
-| `status` | `String` | วงจรสถานะ: `pending` → `confirmed` / `cancelled` / `expired` |
-| `summary` | `String` | สรุปสั้นๆ ของรายการ เช่น `Block: ...`, `Photo: ...` |
-| `payload` | `Json` | ข้อมูล Draft เต็มรูปแบบ (อัปเดตได้เมื่อผู้ใช้พิมพ์แก้ไขในแชต) |
-| `expiresAt` | `DateTime` | เวลาหมดอายุ (ค่าเริ่มต้น +30 นาที และต่ออายุใหม่ทุกครั้งที่แก้ไข) |
+| `LinePendingAction` | เก็บ Draft ชั่วคราว & สถานะ Edit Focus ของ LINE Bot (TTL 30 นาที) | `(lineUserId, status, createdAt DESC)`, `expiresAt` |
 
 ---
 
-## 9. เส้นทางทั้งหมด (Routes & API Reference)
+## 11. เส้นทางทั้งหมด (Routes & API Reference)
 
 | Route | Type | คำอธิบาย |
 |---|---|---|
-| `/` | Static / ISR (5m) | หน้าแรก (Hero + 3D ASCII, Tech Marquee, Stats, Capabilities, Featured, Workflow, Slideshow, CTA) |
+| `/` | Static / ISR (5m) | หน้าแรก (Hero + 5x 3D ASCII Holograms, Tech Marquee, Stats, Capabilities, Featured, Slideshow) |
 | `/projects` | Static / ISR (5m) | รวมโปรเจกต์ทั้งหมด พร้อมค้นหา + กรองสถานะ + กรอง Tech Stack |
-| `/projects/[id]` | ISR (5m) | หน้ารายละเอียดโปรเจกต์ + dynamic OpenGraph metadata |
+| `/projects/[id]` | ISR (5m) | หน้ารายละเอียดโปรเจกต์ + Markdown Case Study + Dynamic OpenGraph metadata |
 | `/about` | Static / ISR (5m) | ประวัติ, Timeline ประสบการณ์, Skills, Lightbox Gallery, ช่องทางติดต่อ |
 | `/blocks` | Static / ISR (5m) | โน้ตและบันทึกความรู้ พร้อมตัวกรอง Tag |
+| `/resume` | Static / ISR (5m) | Dynamic Printable Resume (A4 Print CSS + PDF Export Toolbar) |
 | `/login` | Static | หน้าเข้าสู่ระบบผู้ดูแล |
-| `/PKSign` | Dynamic | ตั้งค่าบัญชี Admin ครั้งแรก (redirect ไป `/login` ทันทีเมื่อมี Admin แล้ว) |
-| `/admin`, `/admin/*` | Dynamic (Protected) | Web Dashboard จัดการ Projects, Blocks, About/Photos |
-| `/api/auth/login` | API (`POST`) | ตรวจสอบ username/password และออก `httpOnly` JWT cookie |
-| `/api/auth/logout` | API (`POST`) | ลบ session cookie |
-| `/api/auth/me` | API (`GET`) | ตรวจสอบสถานะ login ปัจจุบันสำหรับ Navbar |
-| `/api/line/webhook` | API (`GET`) | Health & configuration probe (คืนสถานะ boolean ของ env ที่จำเป็น) |
-| `/api/line/webhook` | API (`POST`) | LINE Messaging API Webhook (รับข้อความ, รูปภาพ, Postback + Gemini AI + Flex Reply) |
+| `/PKSign` | Dynamic | ตั้งค่าบัญชี Admin ครั้งแรก (ปิดตัวเองอัตโนมัติหลังมี Admin แล้ว) |
+| `/admin`, `/admin/*` | Dynamic (Protected) | Warm Minimal Web Dashboard จัดการ Projects, Blocks, About & Photos |
+| `/api/assistant` | API (`POST`) | Public Read-Only AI Portfolio Assistant + FAQ Cache + LINE Lead Push |
+| `/api/auth/login`, `logout`, `me` | API | ระบบยืนยันตัวตน JWT `httpOnly` cookie |
+| `/api/line/webhook` | API (`GET`, `POST`) | Health & Config Probe (`GET`) + LINE Full CMS v2 Webhook (`POST`) |
 | `/opengraph-image`, `/sitemap.xml`, `/robots.txt` | Static SEO | การ์ดพรีวิวโซเชียลและไฟล์สำหรับ Search Engine |
 
 ---
 
-## 10. การติดตั้งและรันบนเครื่อง (Local Setup)
+## 12. การติดตั้งและรันบนเครื่อง (Local Setup)
 
 ### 1. ติดตั้ง Dependencies
 ```bash
@@ -414,21 +335,21 @@ git clone https://github.com/Phonlatat/Promptfolio-Line-Admin.git
 cd Promptfolio-Line-Admin
 npm install
 ```
-> `package.json` มีสคริปต์ `"postinstall": "prisma generate"` ซึ่งจะสร้าง Prisma Client ให้อัตโนมัติหลัง `npm install`
+> `package.json` มี `"postinstall": "prisma generate"` ซึ่งจะสร้าง Prisma Client ให้อัตโนมัติหลัง `npm install`
 
 ### 2. สร้างไฟล์ `.env.local` ที่ Root ของโปรเจกต์
-สามารถคัดลอกจาก [`.env.example`](.env.example) แล้วเติมค่าจริงได้เลย:
+คัดลอกจาก [`.env.example`](.env.example) แล้วเติมค่าจริง:
 
 ```env
 # PostgreSQL (Supabase)
 DATABASE_URL="postgresql://postgres.[ref]:[password]@aws-0-[region].pooler.supabase.com:6543/postgres?pgbouncer=true"
 DIRECT_URL="postgresql://postgres.[ref]:[password]@aws-0-[region].pooler.supabase.com:5432/postgres"
 
-# Supabase Storage (สำหรับอัปโหลด/ลบรูปใน public bucket ชื่อ "gallery")
+# Supabase Storage (public bucket: "gallery")
 SUPABASE_URL="https://[ref].supabase.co"
 SUPABASE_SERVICE_ROLE_KEY="your-supabase-service-role-key"
 
-# Authentication (จำเป็นมากสำหรับ Production!)
+# Authentication (จำเป็นสำหรับ Production)
 JWT_SECRET="replace-with-a-long-random-32+-char-secret"
 ADMIN_NAME="H2o"
 
@@ -438,25 +359,19 @@ NEXT_PUBLIC_SITE_URL="https://your-domain.vercel.app"
 # LINE Bot Remote Admin (Messaging API)
 LINE_CHANNEL_SECRET="your-line-channel-secret"
 LINE_CHANNEL_ACCESS_TOKEN="your-line-channel-access-token"
-# พิมพ์ "/id" ส่งหาบอทหลังผูก Webhook เพื่อดู LINE User ID ของคุณ (ใส่หลายคนได้โดยคั่นด้วย ,)
+# พิมพ์ "/id" ส่งหาบอทหลังผูก Webhook เพื่อดู LINE User ID (ใส่หลายคนคั่นด้วย ,)
 LINE_ADMIN_USER_ID="Uxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 
 # Gemini AI (Google AI Studio — https://aistudio.google.com/apikey)
 GOOGLE_GENERATIVE_AI_API_KEY="your-google-ai-studio-api-key"
-# Optional: เปลี่ยนรุ่นโมเดล Gemini (ค่าเริ่มต้น: gemini-3.5-flash-lite)
-# GEMINI_MODEL="gemini-3.5-flash-lite"
+# Optional: override โมเดลหลัก (ค่าเริ่มต้น: gemini-2.5-flash-lite พร้อม Auto Fallback 7 โมเดล)
+# GEMINI_MODEL="gemini-2.5-flash-lite"
 ```
-> **หมายเหตุ**: หากต้องการแค่ลองดูหน้า Public + เล่น 3D ASCII Art โดยยังไม่ต่อ Database สามารถรัน `npm run dev` ได้ทันที ระบบจะแสดงข้อมูล fallback อัตโนมัติโดยไม่พัง
+> **หมายเหตุ**: หากยังไม่ได้ตั้ง `.env.local` หน้า Public + 3D ASCII Holograms + Reborn BGM จะยังรันได้ปกติด้วยข้อมูล fallback แต่การล็อกอิน `/admin` จำเป็นต้องมี `DATABASE_URL` (ดูรายละเอียดเพิ่มเติมใน [`docs/incident-report.md`](docs/incident-report.md))
 
 ### 3. ซิงก์ Schema และสร้างบัญชี Admin
 ```bash
-# สร้างตาราง (รวม LinePendingAction) และ Indexes บน PostgreSQL
 npx prisma db push
-
-# (ไม่บังคับ) ใส่ข้อมูลตัวอย่างเริ่มต้น — ระวัง: จะล้างข้อมูลเก่าในตารางเนื้อหาทั้งหมดยกเว้น AdminUser
-npx tsx prisma/seed.ts
-
-# สร้างบัญชี Web Admin (หรือเข้าหน้า /PKSign ผ่านเบราว์เซอร์เมื่อยังไม่มี Admin)
 npm run create-admin
 ```
 
@@ -466,11 +381,9 @@ npm run dev
 ```
 เปิดเบราว์เซอร์ไปที่ [http://localhost:3000](http://localhost:3000)
 
-> **ทดสอบ LINE Webhook บนเครื่อง (Local)**: หากต้องการทดสอบบอท LINE กับ `localhost:3000` ให้เปิด tunnel เช่น `ngrok http 3000` หรือ `cloudflared tunnel --url http://localhost:3000` แล้วนำ HTTPS URL + `/api/line/webhook` ไปใส่ใน LINE Developers Console
-
 ---
 
-## 11. คำสั่งที่ใช้บ่อย & Deployment (Vercel)
+## 13. คำสั่งที่ใช้บ่อย & Deployment (Vercel)
 
 ```bash
 npm run dev            # รัน dev server (Turbopack)
@@ -480,20 +393,16 @@ npm run lint           # ตรวจสอบโค้ดด้วย ESLint
 npx tsc --noEmit       # ตรวจสอบ TypeScript ทั้งโปรเจกต์
 npm run create-admin   # สร้างหรืออัปเดตบัญชี Web Admin
 npx prisma db push     # อัปเดต schema & indexes ขึ้นฐานข้อมูล
-npx prisma studio      # เปิด GUI จัดการข้อมูลใน DB (ดูตาราง LinePendingAction ได้ด้วย)
+npx prisma studio      # เปิด GUI จัดการข้อมูลใน DB
 ```
 
 ### Checklist ก่อน Deploy ขึ้น Vercel
-1. ตั้ง Environment Variables ให้ครบใน Vercel Project Settings:
-   - **Core & Auth**: `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`, `ADMIN_NAME`, `NEXT_PUBLIC_SITE_URL`
-   - **LINE Remote Admin & AI**: `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN`, `LINE_ADMIN_USER_ID`, `GOOGLE_GENERATIVE_AI_API_KEY` (และ `GEMINI_MODEL` หากต้องการ override)
-2. ตรวจสอบว่ามี public storage bucket ชื่อ `gallery` ใน Supabase Storage
-3. รัน `npx prisma db push` กับฐานข้อมูล production เพื่อให้ตาราง `LinePendingAction` และ `@@index` ล่าสุดถูกสร้างเรียบร้อย
-4. ตรวจสอบ `GET https://your-domain.vercel.app/api/line/webhook` ว่าทุกฟิลด์ใน `configured` เป็น `true`
+1. ตั้ง Environment Variables ให้ครบใน Vercel Project Settings (`DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`, `ADMIN_NAME`, `NEXT_PUBLIC_SITE_URL`, `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN`, `LINE_ADMIN_USER_ID`, `GOOGLE_GENERATIVE_AI_API_KEY`)
+2. *(แนะนำ)* ไม่ต้องตั้ง `GEMINI_MODEL` (หรือตั้งเป็น `gemini-2.5-flash-lite`) เพื่อให้ระบบใช้ลำดับ Multi-Model Fallback ที่เสถียรและประหยัดโทเค่นที่สุดโดยอัตโนมัติ
+3. ตรวจสอบว่ามี public storage bucket ชื่อ `gallery` ใน Supabase Storage และรัน `npx prisma db push` กับฐานข้อมูล production เรียบร้อยแล้ว
+4. ตรวจสอบ `GET https://your-domain.vercel.app/api/line/webhook` ว่าทุกค่าใน `configured` เป็น `true`
 5. ตั้ง Webhook URL บน LINE Developers Console เป็น `https://your-domain.vercel.app/api/line/webhook`, กด **Verify**, เปิด **Use webhook**, และปิด Auto-reply messages
-6. พิมพ์ `/id` เพื่อตรวจสิทธิ์ Admin (หรือนำ ID ไปใส่ใน `LINE_ADMIN_USER_ID` แล้ว Redeploy) จากนั้นทดสอบพิมพ์ `/help`
-7. หากเพิ่มโดเมนรูปภาพใหม่นอกเหนือจาก Supabase ให้เพิ่มใน `images.remotePatterns` ใน [`next.config.ts`](next.config.ts)
 
 ---
 
-*Built with care by Phonlatat (H2o) — Next.js 16 · React 19 · Prisma 7 · Tailwind CSS v4 · Vercel AI SDK (Gemini) · LINE Messaging API*
+*Built with care by Phonlatat (H2o) — Next.js 16 · React 19 · Prisma 7 · Tailwind CSS v4 · Vercel AI SDK (Gemini) · LINE Messaging API · Web Audio API*

@@ -146,18 +146,30 @@ export default function PortfolioAssistant() {
             {/* Header */}
             <div className="flex items-center justify-between border-b border-[#e2dacb] bg-[#f2ece1] px-4 py-3">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-stone-900 font-mono text-[11px] font-semibold text-[#f6f2ea]">
-                  AI
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-stone-900 text-[#f6f2ea]">
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  </svg>
                 </span>
                 <div>
                   <p className="text-xs font-semibold tracking-tight text-stone-900">
-                    Promptfolio Assistant
+                    {lang === "en" ? "Let's Talk" : "สอบถาม · ฝากงาน"}
                   </p>
                   <p className="flex items-center gap-1.5 font-mono text-[10px] text-stone-500">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
                     {lang === "en"
-                      ? "Live DB · LINE Lead Sync"
-                      : "ข้อมูลสดจากเว็บ · แจ้งเตือนเข้า LINE"}
+                      ? "Instant Answers · Direct to LINE"
+                      : "ตอบคำถามทันที · ส่งบรีฟเข้า LINE"}
                   </p>
                 </div>
               </div>
@@ -321,21 +333,21 @@ export default function PortfolioAssistant() {
         onClick={() => setOpen((v) => !v)}
         whileHover={{ scale: 1.03 }}
         whileTap={{ scale: 0.97 }}
-        aria-label={open ? "Close AI Assistant" : "Open AI Assistant"}
+        aria-label={open ? "Close chat" : "Open chat"}
         className="fixed bottom-5 right-4 z-50 flex items-center gap-2.5 rounded-full border border-stone-800 bg-stone-900 px-4 py-2.5 text-xs font-medium text-[#f6f2ea] shadow-[0_12px_32px_-8px_rgba(28,25,23,0.35)] transition-colors hover:bg-stone-800 sm:right-6"
       >
         <span className="relative flex h-2 w-2">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
           <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
         </span>
-        <span className="font-mono text-[11px]">
+        <span className="text-[12px] font-medium tracking-tight">
           {open
             ? lang === "en"
-              ? "Close AI"
-              : "ปิดผู้ช่วย"
+              ? "Close"
+              : "ปิดหน้าต่าง"
             : lang === "en"
-              ? "Ask AI"
-              : "คุยกับ AI"}
+              ? "Let's Talk"
+              : "สอบถาม · ฝากงาน"}
         </span>
       </m.button>
     </div>
