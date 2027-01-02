@@ -5,12 +5,16 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, m } from "framer-motion";
 import { useLang } from "@/components/LanguageProvider";
 import {
+  REBORN_TRACKS,
+  REBORN_TRACK_LIST,
   RebornLofiEngine,
   type RebornAudioMode,
+  type RebornTrackId,
 } from "@/lib/reborn-lofi-engine";
 
 const VOLUME_STORAGE_KEY = "promptfolio_reborn_bgm_vol";
 const MODE_STORAGE_KEY = "promptfolio_reborn_bgm_mode_v2";
+const TRACK_STORAGE_KEY = "promptfolio_reborn_bgm_track_v1";
 
 // Deterministic ember particles for the Dying Will Sky Flame aura
 const FLAME_EMBERS = [
@@ -23,7 +27,7 @@ const FLAME_EMBERS = [
 ] as const;
 
 const BAR_COUNT = 12;
-const DEFAULT_PREF_SNAPSHOT = "0.42|melody";
+const DEFAULT_PREF_SNAPSHOT = "0.42|melody|sky";
 
 const prefListeners = new Set<() => void>();
 
@@ -44,7 +48,9 @@ function getPrefsSnapshot(): string {
         : 0.42;
     const rawMode = window.localStorage.getItem(MODE_STORAGE_KEY);
     const mode: RebornAudioMode = rawMode === "lofi" ? "lofi" : "melody";
-    return `${vol}|${mode}`;
+    const rawTrack = window.localStorage.getItem(TRACK_STORAGE_KEY);
+    const track: RebornTrackId = rawTrack === "88" ? "88" : "sky";
+    return `${vol}|${mode}|${track}`;
   } catch {
     return DEFAULT_PREF_SNAPSHOT;
   }
@@ -71,9 +77,11 @@ export default function RebornMusicPlayer() {
     getPrefsSnapshot,
     getServerPrefsSnapshot
   );
-  const [volStr, modeStr] = prefSnapshot.split("|");
+  const [volStr, modeStr, trackStr] = prefSnapshot.split("|");
   const volume = Number(volStr) || 0;
   const mode: RebornAudioMode = modeStr === "lofi" ? "lofi" : "melody";
+  const track: RebornTrackId = trackStr === "88" ? "88" : "sky";
+  const currentTrack = REBORN_TRACKS[track];
 
   const [playing, setPlaying] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -142,6 +150,7 @@ export default function RebornMusicPlayer() {
       eng.setVolume(volume);
       eng.setMuted(muted);
       eng.setMode(mode);
+      eng.setTrack(track);
       eng.setOnPlayingChange((nextPlaying) => {
         setPlaying(nextPlaying);
         if (!nextPlaying) {
@@ -189,6 +198,23 @@ export default function RebornMusicPlayer() {
       // ignore
     }
     notifyPrefsChange();
+  }
+
+  function handleTrackChange(nextTrack: RebornTrackId) {
+    engineRef.current?.setTrack(nextTrack);
+    try {
+      window.localStorage.setItem(TRACK_STORAGE_KEY, nextTrack);
+    } catch {
+      // ignore
+    }
+    notifyPrefsChange();
+  }
+
+  function cycleTrack(direction: -1 | 1) {
+    const idx = REBORN_TRACK_LIST.findIndex((t) => t.id === track);
+    const nextIdx =
+      (idx + direction + REBORN_TRACK_LIST.length) % REBORN_TRACK_LIST.length;
+    handleTrackChange(REBORN_TRACK_LIST[nextIdx].id);
   }
 
   const effectiveVol = muted ? 0 : volume;
@@ -319,19 +345,15 @@ export default function RebornMusicPlayer() {
 
                   <div className="min-w-0">
                     <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-amber-300/90">
-                      Vongola Sky · BGM
+                      Vongola Sky · {currentTrack.number}/{String(REBORN_TRACK_LIST.length).padStart(2, "0")}
                     </p>
                     <p className="truncate text-sm font-semibold tracking-tight text-[#fbf9f5]">
-                      Sky Melody · Reborn
+                      {currentTrack.title}
                     </p>
                     <p className="truncate font-mono text-[10px] text-stone-300/80">
                       {mode === "melody"
-                        ? lang === "en"
-                          ? "Felt Piano & Music Box · 106 BPM"
-                          : "เมโลดี้เปียโน & กล่องดนตรี · 106 BPM"
-                        : lang === "en"
-                          ? "Cozy Rhodes Lo-Fi · 82 BPM"
-                          : "โลไฟ Rhodes ชิลล์ๆ · 82 BPM"}
+                        ? currentTrack.melodySubtitle[lang === "en" ? "en" : "th"]
+                        : currentTrack.lofiSubtitle[lang === "en" ? "en" : "th"]}
                     </p>
                   </div>
                 </div>
@@ -384,6 +406,91 @@ export default function RebornMusicPlayer() {
 
             {/* Body Controls */}
             <div className="space-y-3.5 px-4 py-3.5">
+              {/* Track Selector */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-stone-500">
+                    {lang === "en" ? "Playlist" : "เลือกเพลง"}
+                  </span>
+                  <div className="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => cycleTrack(-1)}
+                      aria-label={lang === "en" ? "Previous track" : "เพลงก่อนหน้า"}
+                      className="flex h-5 w-5 items-center justify-center rounded-md border border-[#e2dacb] bg-[#f6f2ea] text-stone-600 transition-colors hover:border-amber-800/40 hover:text-amber-900"
+                    >
+                      <svg
+                        width="10"
+                        height="10"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="m15 18-6-6 6-6" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => cycleTrack(1)}
+                      aria-label={lang === "en" ? "Next track" : "เพลงถัดไป"}
+                      className="flex h-5 w-5 items-center justify-center rounded-md border border-[#e2dacb] bg-[#f6f2ea] text-stone-600 transition-colors hover:border-amber-800/40 hover:text-amber-900"
+                    >
+                      <svg
+                        width="10"
+                        height="10"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="m9 18 6-6-6-6" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Select track"
+                  className="grid grid-cols-2 gap-1.5"
+                >
+                  {REBORN_TRACK_LIST.map((item) => {
+                    const active = item.id === track;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleTrackChange(item.id)}
+                        aria-pressed={active}
+                        className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left transition-all ${
+                          active
+                            ? "border-amber-800/45 bg-amber-900/10 text-amber-950 shadow-xs"
+                            : "border-[#e2dacb] bg-[#f6f2ea]/70 text-stone-600 hover:border-stone-400/60 hover:text-stone-900"
+                        }`}
+                      >
+                        <span
+                          className={`font-mono text-[9.5px] font-semibold ${
+                            active ? "text-amber-800" : "text-stone-400"
+                          }`}
+                        >
+                          {item.number}
+                        </span>
+                        <span className="truncate text-[11px] font-medium">
+                          {item.id === "sky" ? "Sky Melody" : "88 (OP 4)"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Play/Pause + Mode Switch */}
               <div className="flex items-center justify-between gap-2">
                 <button
@@ -644,11 +751,13 @@ export default function RebornMusicPlayer() {
               <span className="text-[11px] font-semibold tracking-tight">
                 {playing
                   ? mode === "melody"
-                    ? "Sky Melody"
-                    : "Sky Lo-Fi"
-                  : lang === "en"
-                    ? "Reborn Melody"
-                    : "เมโลดี้รีบอร์น"}
+                    ? currentTrack.shortTitle
+                    : currentTrack.lofiShortTitle
+                  : track === "88"
+                    ? "88 · Reborn"
+                    : lang === "en"
+                      ? "Reborn Melody"
+                      : "เมโลดี้รีบอร์น"}
               </span>
               <span
                 className={`font-mono text-[9.5px] ${

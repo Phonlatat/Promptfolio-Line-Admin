@@ -14,8 +14,63 @@
  */
 
 export type RebornAudioMode = "melody" | "lofi";
+export type RebornTrackId = "sky" | "88";
 
-const TOTAL_STEPS = 256; // 16 bars * 16 sixteenth-note steps
+export interface RebornTrackMeta {
+  id: RebornTrackId;
+  number: string;
+  title: string;
+  shortTitle: string;
+  lofiShortTitle: string;
+  melodySubtitle: { en: string; th: string };
+  lofiSubtitle: { en: string; th: string };
+  bpm: Record<RebornAudioMode, number>;
+}
+
+export const REBORN_TRACK_LIST: readonly RebornTrackMeta[] = [
+  {
+    id: "sky",
+    number: "01",
+    title: "Sky Melody · Reborn",
+    shortTitle: "Sky Melody",
+    lofiShortTitle: "Sky Lo-Fi",
+    melodySubtitle: {
+      en: "Felt Piano & Music Box · 106 BPM",
+      th: "เมโลดี้เปียโน & กล่องดนตรี · 106 BPM",
+    },
+    lofiSubtitle: {
+      en: "Cozy Rhodes Lo-Fi · 82 BPM",
+      th: "โลไฟ Rhodes ชิลล์ๆ · 82 BPM",
+    },
+    bpm: { melody: 106, lofi: 82 },
+  },
+  {
+    id: "88",
+    number: "02",
+    title: "88 · Reborn OP 4",
+    shortTitle: "88 · Music Box",
+    lofiShortTitle: "88 · Lo-Fi",
+    melodySubtitle: {
+      en: "Felt Piano & Music Box · 108 BPM",
+      th: "เปียโน Felt & กล่องดนตรี · 108 BPM",
+    },
+    lofiSubtitle: {
+      en: "Rhodes & EP Lo-Fi · 90 BPM",
+      th: "โลไฟ Rhodes & EP · 90 BPM",
+    },
+    bpm: { melody: 108, lofi: 90 },
+  },
+] as const;
+
+export const REBORN_TRACKS: Record<RebornTrackId, RebornTrackMeta> = {
+  sky: REBORN_TRACK_LIST[0],
+  "88": REBORN_TRACK_LIST[1],
+};
+
+function midiToFreq(midi: number): number {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
 const LOOKAHEAD_MS = 50;
 const SCHEDULE_AHEAD_SEC = 0.16;
 
@@ -298,6 +353,73 @@ const MELODY: MelodyNote[] = [
 const MELODY_BY_STEP = new Map<number, MelodyNote>();
 for (const m of MELODY) MELODY_BY_STEP.set(m.step, m);
 
+/* ── Track 02: "88" (Reborn OP 4 TV Size) — G♭ Major / E♭ Minor (65 bars) ── */
+
+// 7th/6th Lo-Fi chord progression in Gb Major / Eb minor (65 bars TV Size)
+const LOFI_CHORDS_65_BASE: readonly (readonly [number, number, number, number])[] = [
+  // 1-8 (Intro / Riff)
+  [46, 56, 61, 65], [46, 56, 61, 65], [44, 55, 60, 63], [44, 55, 60, 63],
+  [42, 53, 58, 61], [42, 53, 58, 61], [44, 55, 60, 65], [44, 55, 60, 65],
+  // 9-17
+  [46, 56, 61, 65], [42, 53, 58, 63], [44, 55, 60, 65], [46, 56, 61, 65],
+  [42, 53, 58, 63], [44, 55, 60, 65], [39, 51, 58, 63], [42, 53, 58, 63],
+  [44, 55, 60, 65],
+];
+
+const LOFI_CHORDS_65: (readonly [number, number, number, number])[] = [
+  ...LOFI_CHORDS_65_BASE,
+];
+while (LOFI_CHORDS_65.length < 65) {
+  const chunkLen = Math.min(16, 65 - LOFI_CHORDS_65.length);
+  LOFI_CHORDS_65.push(...LOFI_CHORDS_65.slice(0, chunkLen));
+}
+
+// Format: [bar_index_0based, beat_offset, midi_note, duration_beats, velocity]
+const MELODY_88_TEMPLATE: readonly (readonly [number, number, number, number, number])[] = [
+  [0, 1.0, 70, 1.5, 82], [0, 2.5, 68, 1.5, 78],
+  [1, 0.0, 70, 1.5, 84], [1, 1.5, 68, 0.5, 76], [1, 2.0, 66, 2.0, 80],
+  [2, 1.0, 68, 1.0, 78], [2, 2.0, 70, 1.5, 84], [2, 3.5, 68, 0.5, 76],
+  [3, 0.0, 66, 1.0, 80], [3, 1.0, 68, 1.0, 78], [3, 2.0, 70, 1.5, 84], [3, 3.5, 68, 0.5, 76],
+];
+
+const TOTAL_STEPS_SKY = BARS.length * 16; // 16 bars * 16 steps = 256
+const TOTAL_STEPS_88 = LOFI_CHORDS_65.length * 16; // 65 bars * 16 steps = 1040
+
+interface Melody88Event {
+  step: number;
+  barIdx: number;
+  beatInBar: number;
+  midi: number;
+  durBeats: number;
+  vel: number;
+}
+
+const MELODY_88_BY_STEP = new Map<number, Melody88Event[]>();
+for (const [barIdx, beat, midi, durBeats, vel] of MELODY_88_TEMPLATE) {
+  const step = Math.round(barIdx * 16 + beat * 4) % TOTAL_STEPS_88;
+  const list = MELODY_88_BY_STEP.get(step) ?? [];
+  list.push({
+    step,
+    barIdx,
+    beatInBar: beat,
+    midi,
+    durBeats,
+    vel,
+  });
+  MELODY_88_BY_STEP.set(step, list);
+}
+
+/** Lightweight deterministic PRNG (seed 88) for organic Lo-Fi humanization */
+function createSeededRng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 export class RebornLofiEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -318,10 +440,20 @@ export class RebornLofiEngine {
   private volume = 0.42;
   private muted = false;
   private mode: RebornAudioMode = "melody";
+  private track: RebornTrackId = "sky";
+  private rng = createSeededRng(88);
 
   private getStepSec(): number {
-    const bpm = this.mode === "melody" ? 106 : 82;
+    const bpm = REBORN_TRACKS[this.track].bpm[this.mode];
     return 60 / bpm / 4;
+  }
+
+  private getTotalSteps(): number {
+    return this.track === "88" ? TOTAL_STEPS_88 : TOTAL_STEPS_SKY;
+  }
+
+  private randRange(min: number, max: number): number {
+    return min + this.rng() * (max - min);
   }
 
   private ensureContext(): AudioContext | null {
@@ -550,6 +682,20 @@ export class RebornLofiEngine {
     }
   }
 
+  public setTrack(track: RebornTrackId): void {
+    if (this.track === track) return;
+    this.track = track;
+    this.currentStep = 0;
+    this.rng = createSeededRng(88);
+    if (this.isPlaying && this.ctx) {
+      this.nextStepTime = this.ctx.currentTime + 0.06;
+    }
+  }
+
+  public getTrack(): RebornTrackId {
+    return this.track;
+  }
+
   public getPlaying(): boolean {
     return this.isPlaying;
   }
@@ -598,14 +744,20 @@ export class RebornLofiEngine {
     if (!this.ctx || !this.isPlaying) return;
     while (this.nextStepTime < this.ctx.currentTime + SCHEDULE_AHEAD_SEC) {
       const stepSec = this.getStepSec();
+      const totalSteps = this.getTotalSteps();
       this.scheduleStep(this.currentStep, this.nextStepTime, stepSec);
       this.nextStepTime += stepSec;
-      this.currentStep = (this.currentStep + 1) % TOTAL_STEPS;
+      this.currentStep = (this.currentStep + 1) % totalSteps;
     }
   }
 
   private scheduleStep(step: number, time: number, stepSec: number) {
     if (!this.ctx || !this.dryBus) return;
+
+    if (this.track === "88") {
+      this.scheduleStep88(step, time, stepSec);
+      return;
+    }
 
     const barIdx = Math.floor(step / 16);
     const stepInBar = step % 16;
@@ -709,6 +861,121 @@ export class RebornLofiEngine {
     }
   }
 
+  /** Scheduler for Track 02 ("88" TV Size in Gb Major: Felt & Music Box 108 BPM / Lo-Fi 90 BPM) */
+  private scheduleStep88(step: number, time: number, stepSec: number) {
+    if (step === 0) {
+      this.rng = createSeededRng(88);
+    }
+
+    const barIdx = Math.floor(step / 16);
+    const stepInBar = step % 16;
+    const beatSec = stepSec * 4;
+    const chord = LOFI_CHORDS_65[barIdx];
+    const melEvents = MELODY_88_BY_STEP.get(step);
+
+    if (this.mode === "melody") {
+      // ── 88 TV Felt Piano & Music Box Version (108 BPM) ──
+      const fade = Math.max(0.25, 1.0 - Math.max(0, barIdx - 60) * 0.18);
+
+      // Track 0: Felt Piano Accompaniment (gentle slow arpeggio roll)
+      if (stepInBar === 0) {
+        const midiVel = Math.max(1, Math.floor(48 * fade));
+        const vel = (midiVel / 48) * 0.42;
+        chord.forEach((midi, i) => {
+          const freq = midiToFreq(midi);
+          const noteTime = time + i * 0.05 * beatSec;
+          const pan = -0.26 + i * 0.14;
+          this.playFeltPianoNote(freq, 3.8 * beatSec, vel, pan, noteTime);
+        });
+      }
+
+      // Soft harmony accent halfway through the bar (chord[2] at beat 2.0)
+      if (stepInBar === 8) {
+        const midiVel = Math.max(1, Math.floor(38 * fade));
+        const vel = (midiVel / 38) * 0.34;
+        const accentFreq = midiToFreq(chord[2]);
+        this.playFeltPianoNote(accentFreq, 1.6 * beatSec, vel, -0.04, time);
+      }
+
+      // Track 1: Crystal Music Box lead (+1 octave, capped <= MIDI 96)
+      if (melEvents) {
+        for (const mel of melEvents) {
+          const melFade = Math.max(0.25, 1.0 - Math.max(0, mel.barIdx - 60) * 0.18);
+          let highMidi = mel.midi + 12;
+          if (highMidi > 96) highMidi -= 12;
+          const highFreq = midiToFreq(highMidi);
+          const durSec = Math.min(mel.durBeats * 1.15, 3.5) * beatSec;
+          const midiVel = Math.max(1, Math.floor(mel.vel * 0.92 * melFade));
+          const vel = midiVel / 88;
+          this.playCrystalMusicBoxLead(highFreq, durSec, vel, 0.14, time);
+        }
+      }
+    } else {
+      // ── 88 TV Lo-Fi Version (90 BPM: Rhodes Chords + EP Melody + Fade-out) ──
+      const fade = Math.max(0.35, 1.0 - Math.max(0, barIdx - 60) * 0.15);
+
+      // Track 0: Lo-Fi Rhodes Chords with lazy strum, humanize jitter & outro fade
+      if (stepInBar === 0) {
+        chord.forEach((midi, i) => {
+          const freq = midiToFreq(midi);
+          const jitter = this.randRange(-0.02, 0.03) * beatSec;
+          const noteTime = Math.max(time, time + i * 0.06 * beatSec + jitter);
+          const midiVel = Math.max(
+            1,
+            Math.floor((54 + i * 3 + this.randRange(-4, 4)) * fade)
+          );
+          const vel = midiVel / 102;
+          const pan = -0.26 + i * 0.16;
+          this.playRhodesNote(freq, 3.85 * beatSec, vel, pan, noteTime, i);
+        });
+        // Warm sub-bass reinforcement on chord root
+        this.playRoundSubBass(
+          midiToFreq(chord[0]),
+          3.85 * beatSec,
+          time,
+          0.11 * fade
+        );
+      }
+
+      // Track 1: Lo-Fi Electric Piano Melody with 8th-note swing & humanization
+      if (melEvents) {
+        for (const mel of melEvents) {
+          const swing = mel.beatInBar % 1.0 >= 0.5 ? 0.04 * beatSec : 0;
+          const human = this.randRange(-0.015, 0.02) * beatSec;
+          const noteTime = Math.max(time, time + swing + human);
+          const durSec = mel.durBeats * 0.88 * beatSec;
+          const vel = mel.vel / 96;
+          this.playElectricPianoNote(
+            midiToFreq(mel.midi),
+            durSec,
+            vel,
+            0.12,
+            noteTime
+          );
+        }
+      }
+
+      // Soft pillowy Lo-Fi beat (fades gently with outro bars 61-64)
+      const swingDrum = step % 2 === 1 ? 0.015 : 0;
+      const t = time + swingDrum;
+
+      if (stepInBar === 0 || stepInBar === 10) {
+        this.playPillowKick(time, (stepInBar === 0 ? 0.24 : 0.16) * fade);
+      } else if (stepInBar === 7 && barIdx % 2 === 1) {
+        this.playPillowKick(t, 0.11 * fade);
+      }
+
+      if (stepInBar === 4 || stepInBar === 12) {
+        this.playWarmRimClick(time);
+      }
+
+      if (stepInBar % 2 === 0) {
+        const hatAccent = (stepInBar % 4 === 2 ? 0.02 : 0.011) * fade;
+        this.playSoftShaker(t, hatAccent);
+      }
+    }
+  }
+
   /* ── Acoustic-Grade Pure Sine Additive Voices ── */
 
   /** Warm Anime Felt Piano (additive sine harmonics — zero harsh buzz!) */
@@ -733,7 +1000,7 @@ export class RebornLofiEngine {
 
     const g1 = ctx.createGain();
     const peak = 0.155 * vel;
-    const stopAt = time + Math.min(duration + 0.4, 2.8);
+    const stopAt = time + Math.min(duration + 0.4, 3.6);
     g1.gain.setValueAtTime(0.0001, time);
     g1.gain.linearRampToValueAtTime(peak, time + 0.009);
     g1.gain.exponentialRampToValueAtTime(peak * 0.48, time + 0.24);
@@ -825,6 +1092,139 @@ export class RebornLofiEngine {
     chime.stop(time + 0.2);
   }
 
+  /** Solo Crystal Music-Box lead at exact target pitch (for "88" Felt & Music Box ver.) */
+  private playCrystalMusicBoxLead(
+    freq: number,
+    duration: number,
+    vel: number,
+    pan: number,
+    time: number
+  ) {
+    const ctx = this.ctx!;
+    const dry = this.dryBus!;
+    const rev = this.reverbBus;
+
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = pan;
+
+    const ringDur = Math.max(duration + 0.45, 1.15);
+    const highSoften = freq > 1200 ? 0.55 : 1;
+
+    // Pure crystalline fundamental
+    const body = ctx.createOscillator();
+    body.type = "sine";
+    body.frequency.setValueAtTime(freq, time);
+
+    // Delicate octave sparkle
+    const overtone = ctx.createOscillator();
+    overtone.type = "sine";
+    overtone.frequency.setValueAtTime(freq * 2, time);
+    const overtoneGain = ctx.createGain();
+    overtoneGain.gain.setValueAtTime(0.026 * vel * highSoften, time);
+    overtoneGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.34);
+
+    // Tiny metallic comb tine plink
+    const tine = ctx.createOscillator();
+    tine.type = "sine";
+    tine.frequency.setValueAtTime(freq * 3.01, time);
+    const tineGain = ctx.createGain();
+    tineGain.gain.setValueAtTime(0.012 * vel * highSoften, time);
+    tineGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.08);
+
+    const env = ctx.createGain();
+    const peak = 0.112 * vel * (freq > 1400 ? 0.85 : 1);
+    env.gain.setValueAtTime(0.0001, time);
+    env.gain.linearRampToValueAtTime(peak, time + 0.004);
+    env.gain.exponentialRampToValueAtTime(peak * 0.4, time + Math.min(duration * 0.45, 0.38));
+    env.gain.exponentialRampToValueAtTime(0.0001, time + ringDur);
+
+    body.connect(env);
+    overtone.connect(overtoneGain);
+    overtoneGain.connect(env);
+    tine.connect(tineGain);
+    tineGain.connect(env);
+    env.connect(panner);
+
+    panner.connect(dry);
+    if (rev) panner.connect(rev);
+
+    body.start(time);
+    overtone.start(time);
+    tine.start(time);
+    body.stop(time + ringDur + 0.05);
+    overtone.stop(time + 0.4);
+    tine.stop(time + 0.12);
+  }
+
+  /** Warm Lo-Fi Electric Piano (EP) melody voice with glassy bell attack */
+  private playElectricPianoNote(
+    freq: number,
+    duration: number,
+    vel: number,
+    pan: number,
+    time: number
+  ) {
+    const ctx = this.ctx!;
+    const dry = this.dryBus!;
+    const rev = this.reverbBus;
+
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = pan;
+
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, time);
+
+    // Subtle chorus warmth
+    const osc2 = ctx.createOscillator();
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(freq, time);
+    osc2.detune.setValueAtTime(5.5, time);
+
+    // EP glassy tine harmonic (2nd + 3rd)
+    const tine = ctx.createOscillator();
+    tine.type = "sine";
+    tine.frequency.setValueAtTime(freq * 2, time);
+    const tineGain = ctx.createGain();
+    tineGain.gain.setValueAtTime(0.042 * vel, time);
+    tineGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.28);
+
+    const bell = ctx.createOscillator();
+    bell.type = "sine";
+    bell.frequency.setValueAtTime(freq * 3, time);
+    const bellGain = ctx.createGain();
+    bellGain.gain.setValueAtTime(0.015 * vel, time);
+    bellGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.12);
+
+    const env = ctx.createGain();
+    const peak = 0.088 * vel;
+    const stopAt = time + Math.min(duration + 0.35, 3.2);
+    env.gain.setValueAtTime(0.0001, time);
+    env.gain.linearRampToValueAtTime(peak, time + 0.01);
+    env.gain.exponentialRampToValueAtTime(peak * 0.52, time + Math.min(duration * 0.5, 0.32));
+    env.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+    osc.connect(env);
+    osc2.connect(env);
+    tine.connect(tineGain);
+    tineGain.connect(env);
+    bell.connect(bellGain);
+    bellGain.connect(env);
+    env.connect(panner);
+
+    panner.connect(dry);
+    if (rev) panner.connect(rev);
+
+    osc.start(time);
+    osc2.start(time);
+    tine.start(time);
+    bell.start(time);
+    osc.stop(stopAt + 0.04);
+    osc2.stop(stopAt + 0.04);
+    tine.stop(time + 0.32);
+    bell.stop(time + 0.16);
+  }
+
   /** Ultra-gentle warm string pad behind the Melody Chorus */
   private playWarmStringPad(freqs: number[], duration: number, time: number) {
     const ctx = this.ctx!;
@@ -849,61 +1249,74 @@ export class RebornLofiEngine {
     });
   }
 
-  /** Cozy Detuned Lo-Fi Rhodes Electric Piano Chord with gentle tape warmth */
-  private playRhodesChord(freqs: number[], duration: number, time: number) {
+  /** Single warm detuned Lo-Fi Rhodes voice with gentle vinyl tape wobble */
+  private playRhodesNote(
+    freq: number,
+    duration: number,
+    vel: number,
+    pan: number,
+    start: number,
+    voiceIdx = 0
+  ) {
     const ctx = this.ctx!;
     const dry = this.dryBus!;
     const rev = this.reverbBus;
 
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = pan;
+
+    // Pure warm Rhodes body (sine + gentle 2nd harmonic)
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, start);
+    osc.detune.setValueAtTime((voiceIdx - 1.5) * 4.5, start);
+
+    // Slow subtle vinyl tape pitch wobble
+    const wobble = ctx.createOscillator();
+    wobble.type = "sine";
+    wobble.frequency.value = 0.65;
+    const wobbleDepth = ctx.createGain();
+    wobbleDepth.gain.value = 3.2;
+    wobble.connect(wobbleDepth);
+    wobbleDepth.connect(osc.detune);
+
+    const tine = ctx.createOscillator();
+    tine.type = "sine";
+    tine.frequency.setValueAtTime(freq * 2, start);
+    const tineGain = ctx.createGain();
+    tineGain.gain.setValueAtTime(0.018 * vel, start);
+    tineGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
+
+    const gain = ctx.createGain();
+    const peak = 0.072 * vel;
+    const stopAt = start + duration + 0.25;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(peak, start + 0.032);
+    gain.gain.exponentialRampToValueAtTime(peak * 0.55, start + duration * 0.6);
+    gain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+    osc.connect(gain);
+    tine.connect(tineGain);
+    tineGain.connect(gain);
+    gain.connect(panner);
+
+    panner.connect(dry);
+    if (rev) panner.connect(rev);
+
+    osc.start(start);
+    tine.start(start);
+    wobble.start(start);
+    osc.stop(stopAt + 0.04);
+    tine.stop(start + 0.28);
+    wobble.stop(stopAt + 0.04);
+  }
+
+  /** Cozy Detuned Lo-Fi Rhodes Electric Piano Chord with gentle tape warmth */
+  private playRhodesChord(freqs: number[], duration: number, time: number) {
     freqs.forEach((freq, idx) => {
       const start = time + idx * 0.018; // human lazy lo-fi strum
-      const panner = ctx.createStereoPanner();
-      panner.pan.value = -0.25 + idx * 0.16;
-
-      // Pure warm Rhodes body (sine + gentle 2nd harmonic)
-      const osc = ctx.createOscillator();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, start);
-      osc.detune.setValueAtTime((idx - 1.5) * 4.5, start);
-
-      // Slow subtle vinyl tape pitch wobble
-      const wobble = ctx.createOscillator();
-      wobble.type = "sine";
-      wobble.frequency.value = 0.65;
-      const wobbleDepth = ctx.createGain();
-      wobbleDepth.gain.value = 3.2;
-      wobble.connect(wobbleDepth);
-      wobbleDepth.connect(osc.detune);
-
-      const tine = ctx.createOscillator();
-      tine.type = "sine";
-      tine.frequency.setValueAtTime(freq * 2, start);
-      const tineGain = ctx.createGain();
-      tineGain.gain.setValueAtTime(0.018, start);
-      tineGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
-
-      const gain = ctx.createGain();
-      const peak = 0.068;
-      const stopAt = start + duration + 0.25;
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(peak, start + 0.032);
-      gain.gain.exponentialRampToValueAtTime(peak * 0.55, start + duration * 0.6);
-      gain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
-
-      osc.connect(gain);
-      tine.connect(tineGain);
-      tineGain.connect(gain);
-      gain.connect(panner);
-
-      panner.connect(dry);
-      if (rev) panner.connect(rev);
-
-      osc.start(start);
-      tine.start(start);
-      wobble.start(start);
-      osc.stop(stopAt + 0.04);
-      tine.stop(start + 0.28);
-      wobble.stop(stopAt + 0.04);
+      const pan = -0.25 + idx * 0.16;
+      this.playRhodesNote(freq, duration, 0.95, pan, start, idx);
     });
   }
 
